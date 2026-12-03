@@ -1,0 +1,51 @@
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: fitproof
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-fitproof_dev}
+      POSTGRES_DB: fitproof
+    ports: ["5433:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fitproof"]
+      interval: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports: ["6380:6379"]
+
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-fitproof}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-fitproof_dev}
+    ports: ["9000:9000", "9001:9001"]
+    volumes: [minio:/data]
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports: ["8025:8025", "1025:1025"]
+
+  app:
+    build: .
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_started }
+    env_file: [.env]
+    environment:
+      DATABASE_URL: postgres://fitproof:${POSTGRES_PASSWORD:-fitproof_dev}@db:5432/fitproof
+      REDIS_URL: redis://redis:6379
+      SMTP_URL: smtp://mailpit:1025
+      S3_ENDPOINT: http://minio:9000
+      S3_BUCKET: fitproof
+      S3_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-fitproof}
+      S3_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:-fitproof_dev}
+    ports: ["3000:3000"]
+    profiles: ["full"]
+
+volumes:
+  pgdata:
+  minio:

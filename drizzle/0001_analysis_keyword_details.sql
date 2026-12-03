@@ -1,0 +1,1 @@
+ALTER TABLE "resume_analyses" ADD COLUMN "keyword_details" jsonb;

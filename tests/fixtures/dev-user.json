@@ -1,0 +1,7 @@
+{
+  "_note": "Throwaway local test accounts used for manual browser testing against localhost only.",
+  "name": "Test Developer",
+  "email": "test.dev@fitproof.test",
+  "password": "LocalTest2026x",
+  "importUser": { "name": "Sara Khan", "email": "import.test@fitproof.test", "password": "LocalImport2026x" }
+}

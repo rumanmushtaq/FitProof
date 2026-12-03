@@ -1,0 +1,90 @@
+import { BadgeCheck, Download, MailWarning } from "lucide-react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { ChangePasswordForm } from "@/components/account/change-password-form";
+import { DeleteAccountDialog } from "@/components/account/delete-account-dialog";
+import { ResendVerificationButton } from "@/components/account/resend-verification-button";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { PageHeader } from "@/components/ui/page-header";
+import { requireUserPage } from "@/server/auth/session";
+
+export const metadata: Metadata = { title: "Settings" };
+
+export default async function SettingsPage() {
+  const user = await requireUserPage();
+  return (
+    <div>
+      <PageHeader title="Settings" description="Manage your account, security and data." />
+      <div className="flex max-w-3xl flex-col gap-6">
+        <Card>
+          <CardHeader>
+            <div>
+              <CardTitle>Account</CardTitle>
+              <CardDescription>
+                Your sign-in details. Edit your public name and contact info in{" "}
+                <Link href="/dashboard/profile" className="font-medium text-primary-soft-foreground hover:underline">Personal info</Link>.
+              </CardDescription>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <dl className="grid gap-4 sm:grid-cols-[140px_minmax(0,1fr)]">
+              <dt className="text-[13px] text-muted-foreground">Name</dt>
+              <dd className="text-sm font-medium">{user.name}</dd>
+              <dt className="text-[13px] text-muted-foreground">Email</dt>
+              <dd className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+                <span className="break-all text-sm font-medium">{user.email}</span>
+                {user.emailVerified ? (
+                  <Badge tone="success"><BadgeCheck aria-hidden /> Verified</Badge>
+                ) : (
+                  <span className="flex flex-wrap items-center gap-2">
+                    <Badge tone="warning"><MailWarning aria-hidden /> Not verified</Badge>
+                    <ResendVerificationButton />
+                  </span>
+                )}
+              </dd>
+            </dl>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <div>
+              <CardTitle>Change password</CardTitle>
+              <CardDescription>Changing your password signs out all other sessions.</CardDescription>
+            </div>
+          </CardHeader>
+          <ChangePasswordForm />
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <div>
+              <CardTitle>Your data</CardTitle>
+              <CardDescription>Download everything you&apos;ve stored in Fitproof — profile, jobs, analyses and resumes — as a JSON file.</CardDescription>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <Button variant="secondary" asChild>
+              {/* plain anchor: a route handler download must not go through client-side navigation */}
+              <a href="/api/account/export" download><Download /> Export my data</a>
+            </Button>
+          </CardContent>
+        </Card>
+
+        <Card className="border-danger/30">
+          <CardHeader>
+            <div>
+              <CardTitle className="text-danger">Danger zone</CardTitle>
+              <CardDescription>Permanently delete your account and all associated data. You&apos;ll be asked for your password.</CardDescription>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <DeleteAccountDialog email={user.email} />
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}

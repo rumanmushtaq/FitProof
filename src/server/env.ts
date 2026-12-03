@@ -1,0 +1,27 @@
+import "server-only";
+import { z } from "zod";
+
+const schema = z.object({
+  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  APP_URL: z.string().url().default("http://localhost:3000"),
+  DATABASE_URL: z.string().optional(),
+  PGLITE_DIR: z.string().default(".data/pglite"),
+  REDIS_URL: z.string().optional(),
+  // AI keys. Which model runs which task is configured in src/server/ai/models.ts
+  // (AI_DEFAULT_MODEL, AI_<TASK>_MODEL, AI_<TASK>_EFFORT), read and validated there.
+  ANTHROPIC_API_KEY: z.string().optional(),
+  OPENAI_API_KEY: z.string().optional(),
+  SMTP_URL: z.string().optional(),
+  EMAIL_FROM: z.string().default("Fitproof <no-reply@fitproof.local>"),
+  S3_ENDPOINT: z.string().optional(),
+  S3_REGION: z.string().default("auto"),
+  S3_BUCKET: z.string().optional(),
+  S3_ACCESS_KEY_ID: z.string().optional(),
+  S3_SECRET_ACCESS_KEY: z.string().optional(),
+  LOCAL_STORAGE_DIR: z.string().default(".data/uploads"),
+});
+
+export const env = schema.parse(process.env);
+/** Raw environment for settings that are validated by their own module (AI task models). */
+export const rawEnv: Record<string, string | undefined> = process.env;
+export type Env = typeof env;
