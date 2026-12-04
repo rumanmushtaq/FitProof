@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ChatAnthropic } from "@langchain/anthropic";
 import { z } from "zod";
-import { AI_TASKS, providerForModel, resolveAllTaskModels, resolveTaskModel, TASK_DEFAULTS } from "@/server/ai/models";
+import { AI_TASKS, providerForModel, resolveAllTaskModels, resolveTaskModel, TASK_DEFAULTS, taskStatuses } from "@/server/ai/models";
 
 describe("AI task model configuration", () => {
   it("uses each task's default when nothing is set", () => {
@@ -53,5 +53,16 @@ describe("AI task model configuration", () => {
     expect(body.tool_choice).toBeUndefined();
     expect(body.thinking).toBeUndefined();
     expect(body.output_config).toMatchObject({ effort: "high", format: { type: "json_schema" } });
+  });
+
+  it("reports per-task status from key presence and names the setting that chose the model", () => {
+    const env = { AI_DEFAULT_MODEL: "claude-sonnet-5-5", AI_RESUME_EXTRACTION_MODEL: "gpt-4.1-mini" };
+    const status = taskStatuses(resolveAllTaskModels(env), { anthropic: true, openai: false }, env);
+    const by = Object.fromEntries(status.map((s) => [s.task, s]));
+    expect(by.jd_extraction).toMatchObject({ ready: true, modelSetBy: "AI_DEFAULT_MODEL", keyName: "ANTHROPIC_API_KEY" });
+    expect(by.resume_extraction).toMatchObject({ ready: false, modelSetBy: "AI_RESUME_EXTRACTION_MODEL", keyName: "OPENAI_API_KEY" });
+    expect(by.resume_extraction.fallback).toMatch(/rule-based/i);
+    const none = taskStatuses(resolveAllTaskModels({}), { anthropic: false, openai: false }, {});
+    expect(none.every((s) => !s.ready && s.modelSetBy === null)).toBe(true);
   });
 });

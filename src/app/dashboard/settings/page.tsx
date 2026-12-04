@@ -1,4 +1,4 @@
-import { BadgeCheck, Download, MailWarning } from "lucide-react";
+import { BadgeCheck, ChevronRight, Download, MailWarning, Sparkles } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ChangePasswordForm } from "@/components/account/change-password-form";
@@ -8,12 +8,15 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
+import { aiStatus } from "@/server/ai/provider";
 import { requireUserPage } from "@/server/auth/session";
 
 export const metadata: Metadata = { title: "Settings" };
 
 export default async function SettingsPage() {
   const user = await requireUserPage();
+  const ai = aiStatus();
+  const aiReady = ai.tasks.filter((t) => t.ready).length;
   return (
     <div>
       <PageHeader title="Settings" description="Manage your account, security and data." />
@@ -56,6 +59,27 @@ export default async function SettingsPage() {
             </div>
           </CardHeader>
           <ChangePasswordForm />
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <div>
+              <CardTitle className="flex items-center gap-2"><Sparkles className="size-4" aria-hidden /> AI features</CardTitle>
+              <CardDescription>See which tasks use an AI model and what runs on rules.</CardDescription>
+            </div>
+          </CardHeader>
+          <CardContent className="flex flex-wrap items-center justify-between gap-3">
+            {ai.error ? (
+              <Badge tone="danger">Settings error</Badge>
+            ) : aiReady ? (
+              <Badge tone="success">AI on for {aiReady} of {ai.tasks.length} tasks</Badge>
+            ) : (
+              <Badge tone="neutral">Running without AI</Badge>
+            )}
+            <Button variant="secondary" asChild>
+              <Link href="/dashboard/settings/ai">View AI status <ChevronRight /></Link>
+            </Button>
+          </CardContent>
         </Card>
 
         <Card>

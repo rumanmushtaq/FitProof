@@ -71,3 +71,38 @@ export function resolveTaskModel(task: AiTask, e: EnvLike): ResolvedTaskModel {
 export function resolveAllTaskModels(e: EnvLike): Record<AiTask, ResolvedTaskModel> {
   return Object.fromEntries(AI_TASKS.map((t) => [t, resolveTaskModel(t, e)])) as Record<AiTask, ResolvedTaskModel>;
 }
+
+export const KEY_ENV: Record<ProviderName, string> = { anthropic: "ANTHROPIC_API_KEY", openai: "OPENAI_API_KEY" };
+
+/** What each task does when its model has no key. Every task keeps working without AI. */
+export const TASK_FALLBACK: Record<AiTask, string> = {
+  jd_extraction: "A rule-based parser reads skills and requirements from the job ad.",
+  resume_extraction: "A rule-based parser reads roles, dates and skills from your resume.",
+  resume_rewrite: "Tailored resumes keep your own wording, picked and ordered for the job.",
+};
+
+export interface TaskStatus extends ResolvedTaskModel {
+  label: string;
+  /** True when the task's provider has a key, so the task runs on AI. */
+  ready: boolean;
+  keyName: string;
+  /** The setting that chose the model, or null for the built-in default. */
+  modelSetBy: string | null;
+  fallback: string;
+}
+
+/** Read-only status for the settings screen. Takes key presence only, never key values. */
+export function taskStatuses(resolved: Record<AiTask, ResolvedTaskModel>, keys: Record<ProviderName, boolean>, e: EnvLike): TaskStatus[] {
+  return AI_TASKS.map((task) => {
+    const r = resolved[task];
+    const own = envKey(task, "MODEL");
+    return {
+      ...r,
+      label: TASK_DEFAULTS[task].label,
+      ready: keys[r.provider],
+      keyName: KEY_ENV[r.provider],
+      modelSetBy: e[own]?.trim() ? own : e.AI_DEFAULT_MODEL?.trim() ? "AI_DEFAULT_MODEL" : null,
+      fallback: TASK_FALLBACK[task],
+    };
+  });
+}

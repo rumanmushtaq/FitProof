@@ -2,7 +2,7 @@ import "server-only";
 import type { BaseChatModel } from "@langchain/core/language_models/chat_models";
 import { env, rawEnv } from "../env";
 import { AppError } from "@/lib/result";
-import { resolveAllTaskModels, type AiTask, type ProviderName, type ResolvedTaskModel } from "./models";
+import { resolveAllTaskModels, taskStatuses, type AiTask, type ProviderName, type ResolvedTaskModel, type TaskStatus } from "./models";
 
 export type { AiTask, ProviderName } from "./models";
 
@@ -27,6 +27,20 @@ export function taskModels(): Record<AiTask, ResolvedTaskModel> {
 export function aiAvailable(task?: AiTask): boolean {
   const all = taskModels();
   return task ? hasKey(all[task].provider) : Object.values(all).some((m) => hasKey(m.provider));
+}
+
+/**
+ * AI setup as the settings screen shows it: which keys are set (never their
+ * values) and which model each task uses. A bad setting comes back as `error`
+ * so the screen can explain it instead of failing.
+ */
+export function aiStatus(): { keys: Record<ProviderName, boolean>; tasks: TaskStatus[]; error: string | null } {
+  const keys = { anthropic: hasKey("anthropic"), openai: hasKey("openai") };
+  try {
+    return { keys, tasks: taskStatuses(taskModels(), keys, rawEnv), error: null };
+  } catch (e) {
+    return { keys, tasks: [], error: e instanceof Error ? e.message : String(e) };
+  }
 }
 
 /**
