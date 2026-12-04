@@ -10,7 +10,7 @@ const FEATURE_ORDER = Object.keys(FEATURE_LABEL) as Feature[];
 /** Features that are a yes/no inclusion rather than a quantity. */
 const BOOLEAN_FEATURES = new Set<Feature>(["career_intelligence"]);
 /** Features whose module hasn't shipped yet (kept in sync with components/marketing/modules.ts). */
-const NOT_YET_AVAILABLE = new Set<Feature>(["resume_optimization", "project_recommendations", "interview_prep", "career_intelligence"]);
+const NOT_YET_AVAILABLE = new Set<Feature>(["resume_optimization", "career_intelligence"]);
 
 function formatLimit(feature: Feature, value: number | null): { text: string; included: boolean } {
   if (value === 0) return { text: "Not included", included: false };

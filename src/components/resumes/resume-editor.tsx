@@ -1,5 +1,5 @@
 "use client";
-import { AlertTriangle, ArrowDown, ArrowUp, ChevronDown, Download, FileText, Highlighter, RotateCcw, Save, Target } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowUp, ChevronDown, Download, FileText, Gauge, Highlighter, RotateCcw, Save, Target } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import * as React from "react";
@@ -12,10 +12,12 @@ import { Input, Textarea } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip } from "@/components/ui/tooltip";
 import { useAction } from "@/lib/hooks/use-action";
+import { checkResumeQuality } from "@/lib/resume/quality";
 import type { ResumeBullet, ResumeDocument, SectionKey } from "@/lib/resume/schema";
 import { fmtRange, SECTION_TITLE } from "@/lib/resume/text";
 import { cn, formatDate } from "@/lib/utils";
 import { restoreResumeVersionAction, saveResumeAction } from "@/server/actions/resumes";
+import { QualityPanel } from "./quality-panel";
 import { ResumePreview } from "./resume-preview";
 
 interface Version { version: number; note: string | null; createdAt: Date | string }
@@ -76,6 +78,7 @@ export function ResumeEditor({ id, name: initialName, doc: initialDoc, versions,
   const covered = doc.report.keywordsFound.length;
   const kwTotal = covered + doc.report.keywordsMissing.length;
   const coverage = kwTotal ? Math.round((covered / kwTotal) * 100) : 0;
+  const quality = React.useMemo(() => checkResumeQuality(doc), [doc]);
 
   return (
     <div className="flex flex-col gap-5">
@@ -103,9 +106,10 @@ export function ResumeEditor({ id, name: initialName, doc: initialDoc, versions,
 
       <div className="grid gap-6 xl:grid-cols-[minmax(380px,460px)_minmax(0,1fr)]">
         <Tabs defaultValue="content" className="min-w-0">
-          <TabsList aria-label="Editor panels">
+          <TabsList aria-label="Editor panels" className="h-auto max-w-full flex-wrap">
             <TabsTrigger value="content"><FileText /> Content</TabsTrigger>
             <TabsTrigger value="match"><Target /> Job fit <span className="ml-1 tabular-nums text-muted-foreground">{coverage}%</span></TabsTrigger>
+            <TabsTrigger value="quality"><Gauge /> Quality <span className="ml-1 tabular-nums text-muted-foreground">{quality.score}</span></TabsTrigger>
             <TabsTrigger value="versions">Versions</TabsTrigger>
           </TabsList>
 
@@ -190,6 +194,10 @@ export function ResumeEditor({ id, name: initialName, doc: initialDoc, versions,
             <p className="text-xs text-muted-foreground">
               Built {doc.report.mode === "ai" ? "with AI wording checked against your profile" : "from your profile with rule-based selection"} on {formatDate(doc.report.generatedAt, { month: "short", day: "numeric", year: "numeric" })}.
             </p>
+          </TabsContent>
+
+          <TabsContent value="quality">
+            <QualityPanel report={quality} />
           </TabsContent>
 
           <TabsContent value="versions">

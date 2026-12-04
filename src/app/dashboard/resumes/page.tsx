@@ -7,6 +7,8 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/feedback";
 import { PageHeader } from "@/components/ui/page-header";
+import { checkResumeQuality } from "@/lib/resume/quality";
+import { resumeDocumentSchema } from "@/lib/resume/schema";
 import { formatDate } from "@/lib/utils";
 import { requireUserPage } from "@/server/auth/session";
 import { getDb } from "@/server/db";
@@ -60,6 +62,10 @@ export default async function ResumesPage() {
                         {r.template === "modern" ? "Modern" : "Classic"} template · version {r.currentVersion} · updated {formatDate(r.updatedAt, { month: "short", day: "numeric" })}
                       </span>
                     </span>
+                    <span className="hidden shrink-0 text-right sm:block">
+                      <span className="block text-sm font-semibold tabular-nums">{qualityScore(r.content)}</span>
+                      <span className="block text-[11px] text-muted-foreground">Quality</span>
+                    </span>
                     <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
                   </Link>
                   <DeleteResumeButton id={r.id} name={r.name} />
@@ -71,4 +77,9 @@ export default async function ResumesPage() {
       )}
     </div>
   );
+}
+
+function qualityScore(content: unknown) {
+  const doc = resumeDocumentSchema.safeParse(content);
+  return doc.success ? checkResumeQuality(doc.data).score : "—";
 }

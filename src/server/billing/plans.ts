@@ -19,13 +19,13 @@ export const PLANS: Record<PlanId, { name: string; tagline: string; limits: Reco
     name: "Free",
     tagline: "Build your profile and try job matching",
     templates: "basic",
-    limits: { jd_analysis: 5, resume_generation: 3, resume_optimization: 0, project_recommendations: 0, interview_prep: 0, career_intelligence: 0, saved_jobs: 5, resumes: 3 },
+    limits: { jd_analysis: 5, resume_generation: 3, resume_optimization: 0, project_recommendations: 3, interview_prep: 3, career_intelligence: 0, saved_jobs: 5, resumes: 3 },
   },
   pro: {
     name: "Pro",
     tagline: "Optimize for every application",
     templates: "all",
-    limits: { jd_analysis: 100, resume_generation: 50, resume_optimization: 50, project_recommendations: 20, interview_prep: 0, career_intelligence: 0, saved_jobs: 200, resumes: 50 },
+    limits: { jd_analysis: 100, resume_generation: 50, resume_optimization: 50, project_recommendations: 20, interview_prep: 20, career_intelligence: 0, saved_jobs: 200, resumes: 50 },
   },
   premium: {
     name: "Premium",

@@ -40,8 +40,8 @@ export const NAV: NavGroup[] = [
     items: [
       { href: "/dashboard/jobs", label: "Jobs & matching", icon: Target },
       { href: "/dashboard/resumes", label: "Resumes", icon: FileText },
-      { href: "/dashboard/recommendations", label: "Project ideas", icon: Lightbulb, soon: true },
-      { href: "/dashboard/interviews", label: "Interview prep", icon: MessagesSquare, soon: true },
+      { href: "/dashboard/recommendations", label: "Project ideas", icon: Lightbulb },
+      { href: "/dashboard/interviews", label: "Interview prep", icon: MessagesSquare },
       { href: "/dashboard/career", label: "Career insights", icon: BarChart3, soon: true },
     ],
   },

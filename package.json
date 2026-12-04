@@ -14,7 +14,8 @@
     "db:migrate": "tsx scripts/migrate.ts",
     "db:studio": "drizzle-kit studio",
     "test:e2e:flow": "node tests/e2e/flow.mjs",
-    "test:e2e:pages": "node tests/e2e/sweep.mjs"
+    "test:e2e:pages": "node tests/e2e/sweep.mjs",
+    "db:seed-demo": "node --conditions=react-server --import tsx scripts/seed-demo.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1184.0",

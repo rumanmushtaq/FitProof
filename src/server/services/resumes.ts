@@ -65,6 +65,7 @@ export async function listResumes(db: Db, userId: string) {
       jobId: t.resumes.jobId,
       targetTitle: t.resumes.targetTitle,
       currentVersion: t.resumes.currentVersion,
+      content: t.resumes.content,
       updatedAt: t.resumes.updatedAt,
       createdAt: t.resumes.createdAt,
     })

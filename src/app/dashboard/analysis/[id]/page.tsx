@@ -6,6 +6,7 @@ import { ScoreHistoryChart } from "@/components/analysis/charts";
 import { COMPONENT_KEYS, COMPONENT_META, STATUS_META, toneSoft } from "@/components/analysis/meta";
 import { RequirementsTable, type ResultRow } from "@/components/analysis/requirements-table";
 import { RerunButton } from "@/components/analysis/rerun-button";
+import { GenerateIdeasButton } from "@/components/recommendations/generate-ideas-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -218,6 +219,12 @@ export default async function AnalysisPage({ params }: { params: Promise<{ id: s
             </div>
             {sortedGaps.length > 0 && <Badge tone={missingGaps.length ? "danger" : "warning"} className="tabular-nums">{sortedGaps.length} gap{sortedGaps.length > 1 ? "s" : ""}</Badge>}
           </CardHeader>
+          {sortedGaps.length > 0 && (
+            <div className="mx-5 mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-primary-soft px-4 py-3">
+              <p className="min-w-0 flex-1 basis-56 text-[13px]">Close these gaps with a project you build and verify. We suggest ones that use the skills you already have.</p>
+              <GenerateIdeasButton analysisId={analysis.id} />
+            </div>
+          )}
           <CardContent>
             {sortedGaps.length === 0 ? (
               <div className="flex items-start gap-3 rounded-lg bg-success-soft px-4 py-3">

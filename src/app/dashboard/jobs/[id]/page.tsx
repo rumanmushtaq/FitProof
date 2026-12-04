@@ -1,4 +1,4 @@
-import { BarChart3, Building2, ChevronLeft, ChevronRight, FileText } from "lucide-react";
+import { BarChart3, Building2, ChevronLeft, ChevronRight, FileText, MessagesSquare } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -8,6 +8,7 @@ import { JobEditorProvider } from "@/components/jobs/job-context";
 import { ExtractionBadge, fmtYears, seniorityLabel } from "@/components/jobs/labels";
 import { RequirementsEditor } from "@/components/jobs/requirements-editor";
 import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert } from "@/components/ui/feedback";
 import { PageHeader } from "@/components/ui/page-header";
@@ -141,6 +142,19 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
                   ))}
                 </ul>
               )}
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <div>
+                <CardTitle>Interview practice</CardTitle>
+                <CardDescription>Questions for this job with talking points from your own roles and projects.</CardDescription>
+              </div>
+            </CardHeader>
+            <CardContent className="pt-3">
+              <Link href={`/dashboard/interviews/${job.id}`} className={buttonVariants({ variant: "secondary", size: "sm" })}>
+                <MessagesSquare /> Practice for this job
+              </Link>
             </CardContent>
           </Card>
           <Card>

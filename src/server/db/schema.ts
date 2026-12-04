@@ -538,8 +538,14 @@ export const interviewQuestions = pgTable(
     question: text("question").notNull(),
     suggestedAnswer: text("suggested_answer"),
     groundedIn: text("grounded_in"),
+    /** Points from the user's own profile to cover in the answer. */
+    talkingPoints: text("talking_points").array().notNull().default(sql`'{}'::text[]`),
+    /** The user's own practice notes. */
+    notes: text("notes"),
+    practiced: boolean("practiced").notNull().default(false),
     position: integer("position").notNull().default(0),
     createdAt: createdAt(),
+    updatedAt: updatedAt(),
   },
   (t) => [index("interview_questions_job_idx").on(t.userId, t.jobId)],
 );
