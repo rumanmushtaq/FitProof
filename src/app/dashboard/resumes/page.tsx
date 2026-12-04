@@ -59,7 +59,7 @@ export default async function ResumesPage() {
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-medium">{r.name}</span>
                       <span className="block text-xs text-muted-foreground">
-                        {r.template === "modern" ? "Modern" : "Classic"} template · version {r.currentVersion} · updated {formatDate(r.updatedAt, { month: "short", day: "numeric" })}
+                        <span className="capitalize">{r.template}</span> template · version {r.currentVersion} · updated {formatDate(r.updatedAt, { month: "short", day: "numeric" })}
                       </span>
                     </span>
                     <span className="hidden shrink-0 text-right sm:block">

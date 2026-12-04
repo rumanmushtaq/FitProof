@@ -13,7 +13,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip } from "@/components/ui/tooltip";
 import { useAction } from "@/lib/hooks/use-action";
 import { checkResumeQuality } from "@/lib/resume/quality";
-import type { ResumeBullet, ResumeDocument, SectionKey } from "@/lib/resume/schema";
+import { RESUME_TEMPLATES, type ResumeBullet, type ResumeDocument, type SectionKey } from "@/lib/resume/schema";
 import { fmtRange, SECTION_TITLE } from "@/lib/resume/text";
 import { cn, formatDate } from "@/lib/utils";
 import { restoreResumeVersionAction, saveResumeAction } from "@/server/actions/resumes";
@@ -86,7 +86,7 @@ export function ResumeEditor({ id, name: initialName, doc: initialDoc, versions,
       <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-surface px-3 py-2.5 shadow-xs">
         <Input aria-label="Resume name" value={name} onChange={(e) => (setName(e.target.value), setDirty(true))} className="h-9 min-w-48 flex-1 border-transparent bg-transparent text-[15px] font-medium shadow-none hover:border-border focus-visible:border-border" />
         <div role="radiogroup" aria-label="Template" className="flex rounded-md border border-border p-0.5">
-          {(["classic", "modern"] as const).map((t) => (
+          {RESUME_TEMPLATES.map((t) => (
             <button key={t} role="radio" aria-checked={doc.template === t} onClick={() => edit((d) => void (d.template = t))} className={cn("rounded px-3 py-1 text-[13px] capitalize", doc.template === t ? "bg-primary-soft font-medium text-primary-soft-foreground" : "text-muted-foreground hover:text-foreground")}>
               {t}
             </button>

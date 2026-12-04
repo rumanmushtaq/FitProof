@@ -2,12 +2,14 @@ import { ChevronLeft } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { ClaudeRewordPanel } from "@/components/resumes/claude-reword-panel";
 import { DeleteResumeButton } from "@/components/resumes/delete-resume-button";
 import { ResumeEditor } from "@/components/resumes/resume-editor";
 import { PageHeader } from "@/components/ui/page-header";
 import { AppError } from "@/lib/result";
 import { requireUserPage } from "@/server/auth/session";
 import { getDb } from "@/server/db";
+import { latestJob, rewriteViaHelper } from "@/server/services/claude-jobs";
 import { getJob } from "@/server/services/jobs";
 import { getResume, listVersions } from "@/server/services/resumes";
 
@@ -27,6 +29,8 @@ export default async function ResumePage({ params }: { params: Promise<{ id: str
   }
   const versions = await listVersions(db, user.id, id);
   const jobExists = resume.jobId ? await getJob(db, user.id, resume.jobId).then(() => true, () => false) : false;
+  const claude = jobExists && rewriteViaHelper();
+  const claudeJob = claude ? await latestJob(db, user.id, id) : null;
 
   return (
     <div>
@@ -41,6 +45,7 @@ export default async function ResumePage({ params }: { params: Promise<{ id: str
         description="Tick what to show, reorder, and edit wording. Everything comes from your profile. Changes are saved as a new version."
         actions={<DeleteResumeButton id={resume.id} name={resume.name} redirectTo="/dashboard/resumes" />}
       />
+      {claude && <div className="mb-5"><ClaudeRewordPanel resumeId={resume.id} initial={claudeJob} /></div>}
       <ResumeEditor id={resume.id} name={resume.name} doc={resume.content} versions={versions} jobExists={jobExists} />
     </div>
   );

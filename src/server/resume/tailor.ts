@@ -187,7 +187,7 @@ export function tailorResume(
 
   const doc: ResumeDocument = {
     schemaVersion: 1,
-    template: opts.template ?? "classic",
+    template: opts.template ?? "professional",
     basics: {
       name: p.profile?.fullName ?? opts.accountName,
       headline,

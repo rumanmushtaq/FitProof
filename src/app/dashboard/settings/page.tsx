@@ -16,7 +16,7 @@ export const metadata: Metadata = { title: "Settings" };
 export default async function SettingsPage() {
   const user = await requireUserPage();
   const ai = aiStatus();
-  const aiReady = ai.tasks.filter((t) => t.ready).length;
+  const aiReady = ai.tasks.filter((t) => t.ready || t.viaHelper).length;
   return (
     <div>
       <PageHeader title="Settings" description="Manage your account, security and data." />

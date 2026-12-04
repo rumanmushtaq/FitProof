@@ -2,6 +2,7 @@ import "server-only";
 import { Document, Link, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
 import type { ResumeDocument } from "@/lib/resume/schema";
 import { fmtRange, fmtYear, fmtYearRange, SECTION_TITLE, visibleSections } from "@/lib/resume/text";
+import { ProfessionalPdf } from "./render-pdf-professional";
 
 /**
  * ATS-safe PDF: single column, real text (no images of text), standard fonts,
@@ -10,7 +11,7 @@ import { fmtRange, fmtYear, fmtYearRange, SECTION_TITLE, visibleSections } from 
  */
 const ACCENT = { classic: "#111827", modern: "#1d4ed8" } as const;
 
-function styles(template: ResumeDocument["template"]) {
+function styles(template: "classic" | "modern") {
   const accent = ACCENT[template];
   return StyleSheet.create({
     page: { paddingVertical: 36, paddingHorizontal: 42, fontFamily: "Helvetica", fontSize: 9.8, lineHeight: 1.38, color: "#111827" },
@@ -40,7 +41,7 @@ function styles(template: ResumeDocument["template"]) {
   });
 }
 
-function ResumePdf({ doc }: { doc: ResumeDocument }) {
+function ResumePdf({ doc }: { doc: ResumeDocument & { template: "classic" | "modern" } }) {
   const s = styles(doc.template);
   const contact = [doc.basics.email, doc.basics.phone, doc.basics.location].filter(Boolean);
   const Bullets = ({ items }: { items: { id: string; text: string; include: boolean }[] }) => (
@@ -154,5 +155,5 @@ function ResumePdf({ doc }: { doc: ResumeDocument }) {
 }
 
 export async function renderResumePdf(doc: ResumeDocument): Promise<Buffer> {
-  return renderToBuffer(<ResumePdf doc={doc} />);
+  return renderToBuffer(doc.template === "professional" ? <ProfessionalPdf doc={doc} /> : <ResumePdf doc={{ ...doc, template: doc.template }} />);
 }

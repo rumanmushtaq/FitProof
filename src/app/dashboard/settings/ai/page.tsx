@@ -25,8 +25,8 @@ const code = "rounded bg-muted px-1.5 py-0.5 font-mono text-[12.5px]";
 
 export default async function AiStatusPage() {
   await requireUserPage();
-  const { keys, tasks, error } = aiStatus();
-  const ready = tasks.filter((t) => t.ready).length;
+  const { keys, helper, tasks, error } = aiStatus();
+  const ready = tasks.filter((t) => t.ready || t.viaHelper).length;
 
   return (
     <div>
@@ -70,19 +70,27 @@ export default async function AiStatusPage() {
                       <span className="font-medium">{t.label}</span>
                       {t.ready ? (
                         <Badge tone="success"><CheckCircle2 aria-hidden /> Using AI</Badge>
+                      ) : t.viaHelper ? (
+                        <Badge tone="success"><CheckCircle2 aria-hidden /> Claude Code helper</Badge>
                       ) : (
                         <Badge tone="neutral"><CircleDashed aria-hidden /> Rule-based</Badge>
                       )}
                     </div>
                     <dl className="grid gap-x-4 gap-y-1 text-[13px] sm:grid-cols-[110px_minmax(0,1fr)]">
-                      <dt className="text-muted-foreground">Model</dt>
+                      {t.viaHelper && (
+                        <>
+                          <dt className="text-muted-foreground">How</dt>
+                          <dd>Claude Code on GitHub Actions rewords each new tailored resume, usually within 15 minutes. Changes are fact-checked like the API path.</dd>
+                        </>
+                      )}
+                      <dt className="text-muted-foreground">{t.viaHelper ? "With a key" : "Model"}</dt>
                       <dd className="min-w-0 break-words">
                         <span className={code}>{t.model}</span> · {PROVIDER[t.provider]}
                         {t.provider === "anthropic" && <> · {t.effort} effort</>}
                       </dd>
                       <dt className="text-muted-foreground">Chosen by</dt>
                       <dd className="min-w-0 break-words">{t.modelSetBy ? <span className={code}>{t.modelSetBy}</span> : "Built-in default"}</dd>
-                      {!t.ready && (
+                      {!t.ready && !t.viaHelper && (
                         <>
                           <dt className="text-muted-foreground">Without AI</dt>
                           <dd>
@@ -117,6 +125,23 @@ export default async function AiStatusPage() {
                 </li>
               ))}
             </ul>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <div>
+              <CardTitle>Claude Code helper</CardTitle>
+              <CardDescription>Rewords tailored resumes with a Claude plan through GitHub Actions, without an API key.</CardDescription>
+            </div>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-3 text-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className={code}>CLAUDE_HELPER_SECRET</span>
+              {helper.enabled ? <Badge tone="success">On</Badge> : helper.problem ? <Badge tone="warning">Too short</Badge> : <Badge tone="neutral">Off</Badge>}
+            </div>
+            {helper.problem && <p className="text-warning-ink">{helper.problem}</p>}
+            {helper.enabled && tasks.some((t) => t.task === "resume_rewrite" && t.ready) && <p className="text-muted-foreground">An API key is set, so resumes are reworded right away and the helper is not used.</p>}
           </CardContent>
         </Card>
 

@@ -13,7 +13,7 @@ export function useCreateResume() {
   return useAction(createTailoredResumeAction, {
     onSuccess: (d) => {
       for (const n of d.notes) toast.warning(n);
-      toast.success("Tailored resume created");
+      toast.success("Tailored resume created", d.claude ? { description: "Claude is rewording it for the job. This usually takes up to 15 minutes." } : undefined);
       router.push(`/dashboard/resumes/${d.id}`);
     },
   });

@@ -5,7 +5,6 @@ import { AppError } from "@/lib/result";
 import { resumeDocumentSchema, type ResumeDocument } from "@/lib/resume/schema";
 import type { JdExtraction } from "@/lib/jd-schema";
 import { aiAvailable } from "../ai/provider";
-import { totalExperienceYears } from "../matching/engine";
 import { tailorResume, withReport, type TailorJob } from "../resume/tailor";
 import { getFullProfile } from "./profile";
 import { getJob } from "./jobs";
@@ -39,9 +38,8 @@ export async function createTailoredResume(db: Db, userId: string, jobId: string
   const notes: string[] = [];
   if (aiAvailable("resume_rewrite")) {
     try {
-      const { aiRewrite } = await import("../resume/rewrite");
-      const years = Math.floor(totalExperienceYears(profile.experiences.map((e) => ({ id: e.id, title: e.title, company: e.company, startDate: e.startDate, endDate: e.endDate, skillSlugs: [], text: "" }))));
-      doc = withReport(await aiRewrite(db, userId, doc, job, { skills: profile.skills.map((s) => s.name), years }), profile, job);
+      const { aiRewrite, rewriteFacts } = await import("../resume/rewrite");
+      doc = withReport(await aiRewrite(db, userId, doc, job, rewriteFacts(profile)), profile, job);
     } catch {
       notes.push("AI wording was skipped because the provider didn't respond; the resume uses your original bullets.");
     }

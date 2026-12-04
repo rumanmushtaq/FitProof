@@ -3,6 +3,7 @@ import * as React from "react";
 import type { ResumeDocument } from "@/lib/resume/schema";
 import { fmtRange, fmtYear, fmtYearRange, SECTION_TITLE, visibleSections } from "@/lib/resume/text";
 import { cn } from "@/lib/utils";
+import { ProfessionalPreview } from "./resume-preview-professional";
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -28,6 +29,7 @@ function useHighlighter(keywords: string[], on: boolean) {
  */
 export function ResumePreview({ doc, highlight = false, className }: { doc: ResumeDocument; highlight?: boolean; className?: string }) {
   const hl = useHighlighter(doc.report.keywordsFound, highlight);
+  if (doc.template === "professional") return <ProfessionalPreview doc={doc} hl={hl} className={className} />;
   const modern = doc.template === "modern";
   const accent = modern ? "text-[#1d4ed8]" : "text-[#111827]";
   const contact = [doc.basics.email, doc.basics.phone, doc.basics.location].filter(Boolean);

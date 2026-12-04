@@ -11,6 +11,12 @@ const schema = z.object({
   // (AI_DEFAULT_MODEL, AI_<TASK>_MODEL, AI_<TASK>_EFFORT), read and validated there.
   ANTHROPIC_API_KEY: z.string().optional(),
   OPENAI_API_KEY: z.string().optional(),
+  // Claude Code helper (scripts/claude-helper.mjs on GitHub Actions): shared secret for
+  // /api/claude-helper, at least 32 characters. Optional: GITHUB_DISPATCH_TOKEN + GITHUB_REPO
+  // ("owner/name") start the helper right away instead of on its next schedule.
+  CLAUDE_HELPER_SECRET: z.string().optional(),
+  GITHUB_DISPATCH_TOKEN: z.string().optional(),
+  GITHUB_REPO: z.string().optional(),
   SMTP_URL: z.string().optional(),
   EMAIL_FROM: z.string().default("Fitproof <no-reply@fitproof.local>"),
   S3_ENDPOINT: z.string().optional(),

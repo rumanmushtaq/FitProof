@@ -595,3 +595,30 @@ export const aiRuns = pgTable(
   },
   (t) => [index("ai_runs_user_idx").on(t.userId, t.createdAt)],
 );
+
+/**
+ * Work for the Claude Code helper (scripts/claude-helper.mjs), which runs on
+ * GitHub Actions with the site owner's Claude plan instead of an API key.
+ * The helper claims queued jobs over /api/claude-helper and posts results back.
+ */
+export const claudeJobs = pgTable(
+  "claude_jobs",
+  {
+    id: id(),
+    userId: userRef(),
+    resumeId: uuid("resume_id")
+      .notNull()
+      .references(() => resumes.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull().default("resume_rewrite"),
+    status: text("status").notNull().default("queued"), // queued | running | done | failed | skipped
+    /** Resume version the job works from; a result is dropped if the user saved since. */
+    baseVersion: integer("base_version").notNull(),
+    attempts: integer("attempts").notNull().default(0),
+    error: text("error"),
+    startedAt: timestamp("started_at", { withTimezone: true }),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index("claude_jobs_status_idx").on(t.status, t.createdAt), index("claude_jobs_resume_idx").on(t.resumeId, t.createdAt)],
+);

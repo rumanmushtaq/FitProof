@@ -102,6 +102,10 @@ export type ImportPreview = z.infer<typeof importPreviewSchema>;
  * piece of text points back to the profile item it came from.
  * ==================================================================== */
 
+/** Classic and modern are plain; professional has a teal accent and a skills grid. */
+export const RESUME_TEMPLATES = ["classic", "modern", "professional"] as const;
+export type ResumeTemplate = (typeof RESUME_TEMPLATES)[number];
+
 export const SECTION_KEYS = ["summary", "skills", "experience", "projects", "education", "certifications"] as const;
 export type SectionKey = (typeof SECTION_KEYS)[number];
 
@@ -120,7 +124,7 @@ export type ResumeBullet = z.infer<typeof bulletSchema>;
 
 export const resumeDocumentSchema = z.object({
   schemaVersion: z.literal(1),
-  template: z.enum(["classic", "modern"]),
+  template: z.enum(RESUME_TEMPLATES),
   basics: z.object({
     name: s(120),
     headline: s(160),

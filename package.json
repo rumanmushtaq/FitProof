@@ -15,6 +15,7 @@
     "db:studio": "drizzle-kit studio",
     "test:e2e:flow": "node tests/e2e/flow.mjs",
     "test:e2e:pages": "node tests/e2e/sweep.mjs",
+    "claude-helper": "node scripts/claude-helper.mjs",
     "db:seed-demo": "node --conditions=react-server --import tsx scripts/seed-demo.ts"
   },
   "dependencies": {

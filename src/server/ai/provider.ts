@@ -29,17 +29,32 @@ export function aiAvailable(task?: AiTask): boolean {
   return task ? hasKey(all[task].provider) : Object.values(all).some((m) => hasKey(m.provider));
 }
 
+/** The Claude Code helper is on when its shared secret is long enough to be safe. */
+export function helperEnabled(): boolean {
+  return (env.CLAUDE_HELPER_SECRET?.length ?? 0) >= 32;
+}
+
 /**
  * AI setup as the settings screen shows it: which keys are set (never their
  * values) and which model each task uses. A bad setting comes back as `error`
  * so the screen can explain it instead of failing.
  */
-export function aiStatus(): { keys: Record<ProviderName, boolean>; tasks: TaskStatus[]; error: string | null } {
+export function aiStatus(): {
+  keys: Record<ProviderName, boolean>;
+  /** Claude Code helper: on, or the reason it is off when its secret is set but unusable. */
+  helper: { enabled: boolean; problem: string | null };
+  tasks: (TaskStatus & { viaHelper: boolean })[];
+  error: string | null;
+} {
   const keys = { anthropic: hasKey("anthropic"), openai: hasKey("openai") };
+  const enabled = helperEnabled();
+  const helper = { enabled, problem: !enabled && env.CLAUDE_HELPER_SECRET ? "CLAUDE_HELPER_SECRET must be at least 32 characters." : null };
   try {
-    return { keys, tasks: taskStatuses(taskModels(), keys, rawEnv), error: null };
+    // Only resume rewriting runs through the helper, and only when no API key covers it.
+    const tasks = taskStatuses(taskModels(), keys, rawEnv).map((t) => ({ ...t, viaHelper: enabled && !t.ready && t.task === "resume_rewrite" }));
+    return { keys, helper, tasks, error: null };
   } catch (e) {
-    return { keys, tasks: [], error: e instanceof Error ? e.message : String(e) };
+    return { keys, helper, tasks: [], error: e instanceof Error ? e.message : String(e) };
   }
 }
 

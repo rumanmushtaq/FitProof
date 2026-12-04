@@ -79,3 +79,18 @@ export function resumeToText(doc: ResumeDocument): string {
   }
   return out.filter((l) => l !== undefined).join("\n").trim();
 }
+
+/** Every included skill as one flat list, skills the job asks for first. Used by the skills grid. */
+export function flatSkills(doc: ResumeDocument): { name: string; matched: boolean }[] {
+  const all = doc.skills.groups.flatMap((g) => g.items.filter((i) => i.include).map((i) => ({ name: i.name, matched: i.matched })));
+  return [...all.filter((i) => i.matched), ...all.filter((i) => !i.matched)];
+}
+
+/** Split a list into rows of `n` for grid layouts. */
+export function chunk<T>(items: T[], n: number): T[][] {
+  const rows: T[][] = [];
+  for (let i = 0; i < items.length; i += n) rows.push(items.slice(i, i + n));
+  return rows;
+}
+
+export const stripProtocol = (url: string) => url.replace(/^https?:\/\/(www\.)?/, "");
