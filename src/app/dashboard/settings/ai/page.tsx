@@ -141,6 +141,17 @@ export default async function AiStatusPage() {
               {helper.enabled ? <Badge tone="success">On</Badge> : helper.problem ? <Badge tone="warning">Too short</Badge> : <Badge tone="neutral">Off</Badge>}
             </div>
             {helper.problem && <p className="text-warning-ink">{helper.problem}</p>}
+            {helper.enabled && (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className={code}>GITHUB_ACTIONS_TOKEN</span>
+                {helper.startsRightAway ? <Badge tone="success">Starts right away</Badge> : <Badge tone="warning">Waits for schedule</Badge>}
+              </div>
+            )}
+            {helper.enabled && !helper.startsRightAway && (
+              <p className="text-muted-foreground">
+                Without this token, resumes wait for GitHub&apos;s schedule, which often runs hours late. Use a fine-grained GitHub token with only <b>Actions: read and write</b> on this repository. The same token can also serve your other projects.
+              </p>
+            )}
             {helper.enabled && tasks.some((t) => t.task === "resume_rewrite" && t.ready) && <p className="text-muted-foreground">An API key is set, so resumes are reworded right away and the helper is not used.</p>}
           </CardContent>
         </Card>

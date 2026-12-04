@@ -34,6 +34,13 @@ export function helperEnabled(): boolean {
   return (env.CLAUDE_HELPER_SECRET?.length ?? 0) >= 32;
 }
 
+/** The GitHub repository whose claude-resume workflow the site starts, or null when it cannot. */
+export function helperStartRepo(): string | null {
+  if (!env.GITHUB_ACTIONS_TOKEN) return null;
+  if (env.GITHUB_REPO) return env.GITHUB_REPO;
+  return env.VERCEL_GIT_REPO_OWNER && env.VERCEL_GIT_REPO_SLUG ? `${env.VERCEL_GIT_REPO_OWNER}/${env.VERCEL_GIT_REPO_SLUG}` : null;
+}
+
 /**
  * AI setup as the settings screen shows it: which keys are set (never their
  * values) and which model each task uses. A bad setting comes back as `error`
@@ -42,13 +49,17 @@ export function helperEnabled(): boolean {
 export function aiStatus(): {
   keys: Record<ProviderName, boolean>;
   /** Claude Code helper: on, or the reason it is off when its secret is set but unusable. */
-  helper: { enabled: boolean; problem: string | null };
+  helper: { enabled: boolean; problem: string | null; startsRightAway: boolean };
   tasks: (TaskStatus & { viaHelper: boolean })[];
   error: string | null;
 } {
   const keys = { anthropic: hasKey("anthropic"), openai: hasKey("openai") };
   const enabled = helperEnabled();
-  const helper = { enabled, problem: !enabled && env.CLAUDE_HELPER_SECRET ? "CLAUDE_HELPER_SECRET must be at least 32 characters." : null };
+  const helper = {
+    enabled,
+    problem: !enabled && env.CLAUDE_HELPER_SECRET ? "CLAUDE_HELPER_SECRET must be at least 32 characters." : null,
+    startsRightAway: enabled && helperStartRepo() !== null,
+  };
   try {
     // Only resume rewriting runs through the helper, and only when no API key covers it.
     const tasks = taskStatuses(taskModels(), keys, rawEnv).map((t) => ({ ...t, viaHelper: enabled && !t.ready && t.task === "resume_rewrite" }));

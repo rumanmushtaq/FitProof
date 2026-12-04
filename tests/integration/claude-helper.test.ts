@@ -111,3 +111,29 @@ describe("Claude Code helper queue", () => {
     expect(await helper.claimJobs(db)).toEqual([]);
   });
 });
+
+describe("starting the helper workflow", () => {
+  it("dispatches claude-resume.yml with the Actions token, once a minute at most", async () => {
+    const { env } = await import("@/server/env");
+    const saved = { ...env };
+    Object.assign(env, { CLAUDE_HELPER_SECRET: "x".repeat(32), GITHUB_ACTIONS_TOKEN: "test-token", GITHUB_REPO: undefined, VERCEL_GIT_REPO_OWNER: "owner", VERCEL_GIT_REPO_SLUG: "repo" });
+    try {
+      const calls: { url: string; init: RequestInit }[] = [];
+      const ok = (async (url: string, init: RequestInit) => (calls.push({ url, init }), new Response(null, { status: 204 }))) as unknown as typeof fetch;
+      const t0 = 1_000_000_000_000;
+      expect(await helper.wakeHelper(t0, ok)).toBe("started");
+      expect(calls[0].url).toBe("https://api.github.com/repos/owner/repo/actions/workflows/claude-resume.yml/dispatches");
+      expect(JSON.parse(String(calls[0].init.body))).toEqual({ ref: "main" });
+      expect(await helper.wakeHelper(t0 + 30_000, ok)).toBe("recent");
+
+      const denied = (async () => new Response("no", { status: 403 })) as unknown as typeof fetch;
+      expect(await helper.wakeHelper(t0 + 61_000, denied)).toBe("failed");
+      expect(await helper.wakeHelper(t0 + 62_000, ok)).toBe("started"); // a failure does not block the next try
+
+      Object.assign(env, { GITHUB_ACTIONS_TOKEN: undefined });
+      expect(await helper.wakeHelper(t0 + 200_000, ok)).toBe("off");
+    } finally {
+      Object.assign(env, saved);
+    }
+  });
+});

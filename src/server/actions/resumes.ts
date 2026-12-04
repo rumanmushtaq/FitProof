@@ -8,7 +8,7 @@ import { AppError } from "@/lib/result";
 import { resumeDocumentSchema } from "@/lib/resume/schema";
 import { assertEntitlement, recordUsage } from "../billing/entitlements";
 import * as resumes from "../services/resumes";
-import { latestJob, queueResumeRewrite, rewriteViaHelper } from "../services/claude-jobs";
+import { latestJob, queueResumeRewrite, rewakeIfStuck, rewriteViaHelper } from "../services/claude-jobs";
 import { act, parse } from "./_act";
 
 const idSchema = z.string().uuid();
@@ -80,6 +80,8 @@ export async function rewordWithClaudeAction(id: string) {
 export async function claudeJobStatusAction(id: string) {
   return act(async () => {
     const u = await requireUser();
-    return latestJob(await getDb(), u.id, parse(idSchema, id));
+    const job = await latestJob(await getDb(), u.id, parse(idSchema, id));
+    await rewakeIfStuck(job);
+    return job;
   });
 }

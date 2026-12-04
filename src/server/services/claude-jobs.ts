@@ -5,7 +5,7 @@ import { z } from "zod";
 import type { Db } from "../db/client";
 import * as t from "../db/schema";
 import { env } from "../env";
-import { aiAvailable, helperEnabled } from "../ai/provider";
+import { aiAvailable, helperEnabled, helperStartRepo } from "../ai/provider";
 import { RESUME_TAILORING_PROMPT } from "../ai/prompts/resume-tailoring";
 import { AppError } from "@/lib/result";
 import { resumeDocumentSchema } from "@/lib/resume/schema";
@@ -44,15 +44,32 @@ export function helperAuthorized(header: string | null): boolean {
   return given.length === want.length && timingSafeEqual(given, want);
 }
 
-/** Start the helper workflow now instead of waiting for its schedule. Best effort. */
-async function wakeHelper() {
-  if (!env.GITHUB_DISPATCH_TOKEN || !env.GITHUB_REPO) return;
-  await fetch(`https://api.github.com/repos/${env.GITHUB_REPO}/dispatches`, {
+/** A queued job not picked up after this long starts the workflow again. */
+const REWAKE_AFTER_MS = 10 * 60_000;
+/** One start a minute per server is enough: a run takes every waiting job. */
+const WAKE_GAP_MS = 60_000;
+
+/**
+ * Start the claude-resume workflow now instead of waiting for its schedule,
+ * which GitHub often runs hours late. Uses workflow_dispatch, so the token only
+ * needs "Actions: read and write" (the same token can serve other repos). Best effort.
+ */
+export async function wakeHelper(now = Date.now(), send: typeof fetch = fetch): Promise<"started" | "off" | "recent" | "failed"> {
+  const repo = helperStartRepo();
+  if (!repo) return "off";
+  const g = globalThis as unknown as { __fitproofWake?: number };
+  if (g.__fitproofWake && now - g.__fitproofWake < WAKE_GAP_MS) return "recent";
+  g.__fitproofWake = now;
+  const res = await send(`https://api.github.com/repos/${repo}/actions/workflows/claude-resume.yml/dispatches`, {
     method: "POST",
-    headers: { Authorization: `Bearer ${env.GITHUB_DISPATCH_TOKEN}`, Accept: "application/vnd.github+json", "User-Agent": "fitproof" },
-    body: JSON.stringify({ event_type: "claude-jobs" }),
+    headers: { Authorization: `Bearer ${env.GITHUB_ACTIONS_TOKEN}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "fitproof" },
+    body: JSON.stringify({ ref: "main" }),
     signal: AbortSignal.timeout(3000),
-  }).catch(() => undefined);
+  }).catch(() => null);
+  if (res?.status === 204) return "started";
+  g.__fitproofWake = undefined; // let the next request try again
+  console.error(`Could not start the Claude helper on GitHub (${res ? res.status : "no answer"})`);
+  return "failed";
 }
 
 export async function queueResumeRewrite(db: Db, userId: string, resumeId: string, baseVersion: number) {
@@ -61,6 +78,11 @@ export async function queueResumeRewrite(db: Db, userId: string, resumeId: strin
   const [row] = await db.insert(t.claudeJobs).values({ userId, resumeId, baseVersion }).returning();
   await wakeHelper();
   return row;
+}
+
+/** Start the workflow again when a queued job has waited too long (GitHub skipped or delayed the run). */
+export async function rewakeIfStuck(job: { status: string; createdAt: Date } | null, now = Date.now()) {
+  if (job?.status === "queued" && now - job.createdAt.getTime() > REWAKE_AFTER_MS) await wakeHelper(now);
 }
 
 export async function latestJob(db: Db, userId: string, resumeId: string) {

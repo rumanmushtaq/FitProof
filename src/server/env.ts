@@ -12,11 +12,14 @@ const schema = z.object({
   ANTHROPIC_API_KEY: z.string().optional(),
   OPENAI_API_KEY: z.string().optional(),
   // Claude Code helper (scripts/claude-helper.mjs on GitHub Actions): shared secret for
-  // /api/claude-helper, at least 32 characters. Optional: GITHUB_DISPATCH_TOKEN + GITHUB_REPO
-  // ("owner/name") start the helper right away instead of on its next schedule.
+  // /api/claude-helper, at least 32 characters. Optional: GITHUB_ACTIONS_TOKEN starts the helper
+  // workflow right away instead of on its schedule. GITHUB_REPO ("owner/name") defaults to the repo
+  // Vercel deployed from (VERCEL_GIT_REPO_OWNER/VERCEL_GIT_REPO_SLUG).
   CLAUDE_HELPER_SECRET: z.string().optional(),
-  GITHUB_DISPATCH_TOKEN: z.string().optional(),
+  GITHUB_ACTIONS_TOKEN: z.string().optional(),
   GITHUB_REPO: z.string().optional(),
+  VERCEL_GIT_REPO_OWNER: z.string().optional(),
+  VERCEL_GIT_REPO_SLUG: z.string().optional(),
   SMTP_URL: z.string().optional(),
   EMAIL_FROM: z.string().default("Fitproof <no-reply@fitproof.local>"),
   S3_ENDPOINT: z.string().optional(),
