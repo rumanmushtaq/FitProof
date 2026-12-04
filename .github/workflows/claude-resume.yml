@@ -1,0 +1,60 @@
+# Rewords new tailored resumes with Claude Code, signed in with your Claude plan (no API key).
+# Runs every 10 minutes, and right away when Fitproof has GITHUB_DISPATCH_TOKEN + GITHUB_REPO set.
+# Repository secrets:
+#   FITPROOF_URL             e.g. https://fitproof.vercel.app
+#   CLAUDE_HELPER_SECRET     the same value as in Vercel (32+ characters)
+#   CLAUDE_CODE_OAUTH_TOKEN  from running `claude setup-token` on your computer
+# The repository is public, so the helper only ever prints job ids, never resume text.
+name: claude-resume
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  repository_dispatch:
+    types: [claude-jobs]
+  workflow_dispatch:
+concurrency:
+  group: claude-resume # one run at a time; a new request waits for the running one
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  reword:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      HELPER_FITPROOF_URL: ${{ secrets.FITPROOF_URL }}
+      HELPER_SECRET: ${{ secrets.CLAUDE_HELPER_SECRET }}
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+    steps:
+      - name: Check the secrets
+        id: secrets
+        run: |
+          missing=""
+          [ -n "$HELPER_FITPROOF_URL" ] || missing="$missing FITPROOF_URL"
+          [ -n "$HELPER_SECRET" ] || missing="$missing CLAUDE_HELPER_SECRET"
+          [ -n "$CLAUDE_CODE_OAUTH_TOKEN" ] || missing="$missing CLAUDE_CODE_OAUTH_TOKEN"
+          if [ -n "$missing" ]; then echo "::error::Add these repository secrets:$missing"; exit 1; fi
+      - name: Ask Fitproof for waiting resumes
+        # Skip installing Claude Code when nothing is waiting (most runs).
+        id: peek
+        run: |
+          code=$(curl -s -o /dev/null -w '%{http_code}' -I -H "Authorization: Bearer $HELPER_SECRET" "$HELPER_FITPROOF_URL/api/claude-helper/jobs")
+          echo "status=$code" >> "$GITHUB_OUTPUT"
+          if [ "$code" = "204" ]; then echo "No resumes are waiting for Claude."; fi
+      - uses: actions/checkout@v4
+        if: steps.peek.outputs.status != '204'
+        with:
+          sparse-checkout: scripts
+      - uses: actions/setup-node@v4
+        if: steps.peek.outputs.status != '204'
+        with:
+          node-version: 24
+      - name: Install Claude Code
+        if: steps.peek.outputs.status != '204'
+        # Newer npm skips install scripts unless allowed; Claude Code's sets up its program.
+        run: |
+          npm install -g --allow-scripts=@anthropic-ai/claude-code @anthropic-ai/claude-code
+          claude --version
+      - name: Reword waiting resumes
+        if: steps.peek.outputs.status != '204'
+        run: node scripts/claude-helper.mjs --once
