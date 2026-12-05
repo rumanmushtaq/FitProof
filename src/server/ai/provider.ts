@@ -29,9 +29,14 @@ export function aiAvailable(task?: AiTask): boolean {
   return task ? hasKey(all[task].provider) : Object.values(all).some((m) => hasKey(m.provider));
 }
 
-/** The Claude Code helper is on when its shared secret is long enough to be safe. */
-export function helperEnabled(): boolean {
+/** The helper's shared secret is long enough to be safe. */
+export function helperSecretOk(): boolean {
   return (env.CLAUDE_HELPER_SECRET?.length ?? 0) >= 32;
+}
+
+/** The Claude Code helper is on with a safe shared secret, or for GitHub workflows of one account. */
+export function helperEnabled(): boolean {
+  return helperSecretOk() || !!env.CLAUDE_HELPER_GITHUB_OWNER;
 }
 
 /** The GitHub repository whose claude-resume workflow the site starts, or null when it cannot. */
@@ -49,7 +54,7 @@ export function helperStartRepo(): string | null {
 export function aiStatus(): {
   keys: Record<ProviderName, boolean>;
   /** Claude Code helper: on, or the reason it is off when its secret is set but unusable. */
-  helper: { enabled: boolean; problem: string | null; startsRightAway: boolean };
+  helper: { enabled: boolean; problem: string | null; startsRightAway: boolean; githubOwner: string | null };
   tasks: (TaskStatus & { viaHelper: boolean })[];
   error: string | null;
 } {
@@ -57,8 +62,9 @@ export function aiStatus(): {
   const enabled = helperEnabled();
   const helper = {
     enabled,
-    problem: !enabled && env.CLAUDE_HELPER_SECRET ? "CLAUDE_HELPER_SECRET must be at least 32 characters." : null,
-    startsRightAway: enabled && helperStartRepo() !== null,
+    problem: !helperSecretOk() && env.CLAUDE_HELPER_SECRET ? "CLAUDE_HELPER_SECRET must be at least 32 characters." : null,
+    startsRightAway: enabled && (helperStartRepo() !== null || !!env.CLAUDE_HELPER_WAKE_URL),
+    githubOwner: env.CLAUDE_HELPER_GITHUB_OWNER ?? null,
   };
   try {
     // Only resume rewriting runs through the helper, and only when no API key covers it.

@@ -49,6 +49,7 @@
     "docx": "^9.16.2",
     "drizzle-orm": "^0.45.4",
     "ioredis": "^6.1.1",
+    "jose": "^6.3.0",
     "langsmith": "^0.14.3",
     "lucide-react": "^1.87.0",
     "mammoth": "^1.13.0",

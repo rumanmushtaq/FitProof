@@ -138,12 +138,17 @@ export default async function AiStatusPage() {
           <CardContent className="flex flex-col gap-3 text-sm">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className={code}>CLAUDE_HELPER_SECRET</span>
-              {helper.enabled ? <Badge tone="success">On</Badge> : helper.problem ? <Badge tone="warning">Too short</Badge> : <Badge tone="neutral">Off</Badge>}
+              {helper.problem ? <Badge tone="warning">Too short</Badge> : helper.enabled && !helper.githubOwner ? <Badge tone="success">On</Badge> : <Badge tone="neutral">{helper.githubOwner ? "Not needed" : "Off"}</Badge>}
             </div>
+            {helper.githubOwner && (
+              <p className="text-muted-foreground">
+                On for GitHub workflows of <b>{helper.githubOwner}</b>: a <span className={code}>claude-fitproof.yml</span> workflow in one of those repositories signs in with GitHub&apos;s OIDC token and uses that repository&apos;s Claude login, so no shared secret is needed.
+              </p>
+            )}
             {helper.problem && <p className="text-warning-ink">{helper.problem}</p>}
             {helper.enabled && (
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className={code}>GITHUB_ACTIONS_TOKEN</span>
+                <span className={code}>{helper.githubOwner ? "CLAUDE_HELPER_WAKE_URL" : "GITHUB_ACTIONS_TOKEN"}</span>
                 {helper.startsRightAway ? <Badge tone="success">Starts right away</Badge> : <Badge tone="warning">Waits for schedule</Badge>}
               </div>
             )}

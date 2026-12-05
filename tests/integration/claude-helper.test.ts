@@ -137,3 +137,44 @@ describe("starting the helper workflow", () => {
     }
   });
 });
+
+describe("GitHub workflow sign-in (no shared secret)", () => {
+  it("accepts only claude-fitproof/claude-resume workflows on main of the allowed owner", async () => {
+    const { SignJWT, createLocalJWKSet, exportJWK, generateKeyPair } = await import("jose");
+    const { githubWorkflowAuthorized, HELPER_AUDIENCE } = await import("@/server/services/github-oidc");
+    const { privateKey, publicKey } = await generateKeyPair("RS256");
+    const keys = createLocalJWKSet({ keys: [{ ...(await exportJWK(publicKey)), kid: "k1", alg: "RS256" }] });
+    const sign = (claims: Record<string, unknown>, aud = HELPER_AUDIENCE) =>
+      new SignJWT({ repository_owner: "Owner", workflow_ref: "Owner/reach-studio/.github/workflows/claude-fitproof.yml@refs/heads/main", event_name: "schedule", ...claims })
+        .setProtectedHeader({ alg: "RS256", kid: "k1" })
+        .setIssuer("https://token.actions.githubusercontent.com")
+        .setAudience(aud)
+        .setIssuedAt()
+        .setExpirationTime("5m")
+        .sign(privateKey);
+
+    expect(await githubWorkflowAuthorized(await sign({}), "owner", keys)).toBe(true);
+    expect(await githubWorkflowAuthorized(await sign({ event_name: "workflow_dispatch", workflow_ref: "Owner/FitProof/.github/workflows/claude-resume.yml@refs/heads/main" }), "owner", keys)).toBe(true);
+    expect(await githubWorkflowAuthorized(await sign({}), "someone-else", keys)).toBe(false);
+    expect(await githubWorkflowAuthorized(await sign({ repository_owner: "Mallory", workflow_ref: "Mallory/x/.github/workflows/claude-fitproof.yml@refs/heads/main" }), "owner", keys)).toBe(false);
+    expect(await githubWorkflowAuthorized(await sign({ workflow_ref: "Owner/reach-studio/.github/workflows/other.yml@refs/heads/main" }), "owner", keys)).toBe(false);
+    expect(await githubWorkflowAuthorized(await sign({ workflow_ref: "Owner/reach-studio/.github/workflows/claude-fitproof.yml@refs/heads/feature" }), "owner", keys)).toBe(false);
+    expect(await githubWorkflowAuthorized(await sign({ event_name: "pull_request_target" }), "owner", keys)).toBe(false);
+    expect(await githubWorkflowAuthorized(await sign({}, "someone-else"), "owner", keys)).toBe(false);
+    expect(await githubWorkflowAuthorized("not.a.jwt", "owner", keys)).toBe(false);
+  });
+
+  it("wakes the workflow through the relay URL when no GitHub token is set", async () => {
+    const { env } = await import("@/server/env");
+    const saved = { ...env };
+    Object.assign(env, { GITHUB_ACTIONS_TOKEN: undefined, CLAUDE_HELPER_WAKE_URL: "https://relay.example.com/api/claude/wake" });
+    try {
+      const calls: string[] = [];
+      const ok = (async (url: string) => (calls.push(url), new Response(null, { status: 202 }))) as unknown as typeof fetch;
+      expect(await helper.wakeHelper(2_000_000_000_000, ok)).toBe("started");
+      expect(calls).toEqual(["https://relay.example.com/api/claude/wake"]);
+    } finally {
+      Object.assign(env, saved);
+    }
+  });
+});

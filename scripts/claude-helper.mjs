@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Claude helper: rewords tailored resumes with Claude Code, signed in with the site owner's Claude plan,
 // so Fitproof needs no Claude API key. Two ways to run it:
-//   - GitHub Actions (.github/workflows/claude-resume.yml) runs `--once` on a schedule with a token from
-//     `claude setup-token`, so no computer has to stay on.
+//   - GitHub Actions runs `--once` with a token from `claude setup-token`, so no computer has to stay on:
+//     this repository's claude-resume.yml, or a claude-fitproof.yml in another repository of yours that
+//     already holds a Claude login (e.g. the one running claude-seo).
 //   - On a laptop: `npm run claude-helper`, left open.
 //
 // `--once`: do every waiting job, then exit (non-zero when Fitproof cannot be reached or a job failed).
@@ -13,7 +14,9 @@
 //
 // Settings (from .env.local or the environment):
 //   HELPER_FITPROOF_URL  the site address, e.g. https://fitproof.vercel.app (default: APP_URL)
-//   HELPER_SECRET        the site's CLAUDE_HELPER_SECRET (default: CLAUDE_HELPER_SECRET)
+//   HELPER_SECRET        the site's CLAUDE_HELPER_SECRET (default: CLAUDE_HELPER_SECRET). On GitHub Actions
+//                        with `permissions: id-token: write` it may be left out: the helper then signs in
+//                        with GitHub's OIDC token, which Fitproof accepts when CLAUDE_HELPER_GITHUB_OWNER is set.
 //   HELPER_MODEL         optional Claude model for `claude --model`
 
 import { spawn } from 'node:child_process';
@@ -31,9 +34,19 @@ const ONCE = process.argv.includes('--once');
 const ONCE_BUDGET_MS = 20 * 60_000; // a run stops taking new jobs after this; the next run continues
 const CLAUDE_TIMEOUT_MS = 8 * 60_000;
 
-if (!SITE || !SECRET) {
+const OIDC_URL = process.env.ACTIONS_ID_TOKEN_REQUEST_URL;
+const OIDC_REQUEST_TOKEN = process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN;
+if (!SITE || (!SECRET && !OIDC_URL)) {
   console.error('Set HELPER_FITPROOF_URL and HELPER_SECRET (your Fitproof address and its CLAUDE_HELPER_SECRET).');
   process.exit(1);
+}
+
+/** The secret, or a fresh GitHub OIDC token (they expire after a few minutes). */
+async function credential() {
+  if (SECRET) return SECRET;
+  const res = await fetch(`${OIDC_URL}&audience=fitproof-claude-helper`, { headers: { Authorization: `bearer ${OIDC_REQUEST_TOKEN}` } });
+  if (!res.ok) throw new Error(`GitHub did not give an OIDC token (${res.status}). The workflow needs permissions: id-token: write.`);
+  return (await res.json()).value;
 }
 
 const log = (...a) => console.log(new Date().toLocaleTimeString(), ...a);
@@ -41,10 +54,14 @@ const log = (...a) => console.log(new Date().toLocaleTimeString(), ...a);
 async function site(pathname, init = {}) {
   const res = await fetch(`${SITE}${pathname}`, {
     ...init,
-    headers: { Authorization: `Bearer ${SECRET}`, 'Content-Type': 'application/json', ...init.headers },
+    headers: { Authorization: `Bearer ${await credential()}`, 'Content-Type': 'application/json', ...init.headers },
   });
-  if (res.status === 401) throw new Error('Fitproof refused the secret. HELPER_SECRET must match its CLAUDE_HELPER_SECRET.');
-  if (res.status === 404 && pathname === '/api/claude-helper/jobs') throw new Error('The Claude helper is off on Fitproof. Set CLAUDE_HELPER_SECRET there (32+ characters) and redeploy.');
+  if (res.status === 401) {
+    throw new Error(SECRET
+      ? 'Fitproof refused the secret. HELPER_SECRET must match its CLAUDE_HELPER_SECRET.'
+      : 'Fitproof refused this workflow. Set CLAUDE_HELPER_GITHUB_OWNER there to the owner of this repository; the workflow file must be claude-fitproof.yml or claude-resume.yml on main.');
+  }
+  if (res.status === 404 && pathname === '/api/claude-helper/jobs') throw new Error('The Claude helper is off on Fitproof. Set CLAUDE_HELPER_SECRET (32+ characters) or CLAUDE_HELPER_GITHUB_OWNER there and redeploy.');
   if (!res.ok) throw new Error(`Fitproof answered ${res.status}`);
   return res.json();
 }

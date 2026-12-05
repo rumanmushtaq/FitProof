@@ -5,7 +5,8 @@ import { z } from "zod";
 import type { Db } from "../db/client";
 import * as t from "../db/schema";
 import { env } from "../env";
-import { aiAvailable, helperEnabled, helperStartRepo } from "../ai/provider";
+import { aiAvailable, helperEnabled, helperSecretOk, helperStartRepo } from "../ai/provider";
+import { githubWorkflowAuthorized } from "./github-oidc";
 import { RESUME_TAILORING_PROMPT } from "../ai/prompts/resume-tailoring";
 import { AppError } from "@/lib/result";
 import { resumeDocumentSchema } from "@/lib/resume/schema";
@@ -37,11 +38,17 @@ export function rewriteViaHelper(): boolean {
   return helperEnabled() && !aiAvailable("resume_rewrite");
 }
 
-export function helperAuthorized(header: string | null): boolean {
+/** `Authorization: Bearer <CLAUDE_HELPER_SECRET>`, or a GitHub OIDC token from an allowed workflow. */
+export async function helperAuthorized(header: string | null): Promise<boolean> {
   if (!helperEnabled() || !header?.startsWith("Bearer ")) return false;
-  const given = Buffer.from(header.slice(7));
-  const want = Buffer.from(env.CLAUDE_HELPER_SECRET!);
-  return given.length === want.length && timingSafeEqual(given, want);
+  const token = header.slice(7);
+  if (helperSecretOk()) {
+    const given = Buffer.from(token);
+    const want = Buffer.from(env.CLAUDE_HELPER_SECRET!);
+    if (given.length === want.length && timingSafeEqual(given, want)) return true;
+  }
+  const owner = env.CLAUDE_HELPER_GITHUB_OWNER;
+  return !!owner && token.split(".").length === 3 && githubWorkflowAuthorized(token, owner);
 }
 
 /** A queued job not picked up after this long starts the workflow again. */
@@ -56,20 +63,38 @@ const WAKE_GAP_MS = 60_000;
  */
 export async function wakeHelper(now = Date.now(), send: typeof fetch = fetch): Promise<"started" | "off" | "recent" | "failed"> {
   const repo = helperStartRepo();
-  if (!repo) return "off";
+  const relay = repo ? null : env.CLAUDE_HELPER_WAKE_URL;
+  if (!repo && !relay) return "off";
   const g = globalThis as unknown as { __fitproofWake?: number };
   if (g.__fitproofWake && now - g.__fitproofWake < WAKE_GAP_MS) return "recent";
   g.__fitproofWake = now;
-  const res = await send(`https://api.github.com/repos/${repo}/actions/workflows/claude-resume.yml/dispatches`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${env.GITHUB_ACTIONS_TOKEN}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "fitproof" },
-    body: JSON.stringify({ ref: "main" }),
-    signal: AbortSignal.timeout(3000),
-  }).catch(() => null);
-  if (res?.status === 204) return "started";
+  const res = repo
+    ? await send(`https://api.github.com/repos/${repo}/actions/workflows/claude-resume.yml/dispatches`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${env.GITHUB_ACTIONS_TOKEN}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "fitproof" },
+        body: JSON.stringify({ ref: "main" }),
+        signal: AbortSignal.timeout(3000),
+      }).catch(() => null)
+    : await send(relay!, {
+        // Another site of the same Vercel account starts its workflow; this site's Vercel OIDC token proves who asks.
+        method: "POST",
+        headers: { Authorization: `Bearer ${await vercelOidcToken()}`, "User-Agent": "fitproof" },
+        signal: AbortSignal.timeout(5000),
+      }).catch(() => null);
+  if (res?.status === 204 || res?.status === 202) return "started";
   g.__fitproofWake = undefined; // let the next request try again
   console.error(`Could not start the Claude helper on GitHub (${res ? res.status : "no answer"})`);
   return "failed";
+}
+
+/** The Vercel OIDC token for this request (functions get it as a header), or "" outside Vercel. */
+async function vercelOidcToken(): Promise<string> {
+  try {
+    const { headers } = await import("next/headers");
+    return (await headers()).get("x-vercel-oidc-token") ?? process.env.VERCEL_OIDC_TOKEN ?? "";
+  } catch {
+    return process.env.VERCEL_OIDC_TOKEN ?? "";
+  }
 }
 
 export async function queueResumeRewrite(db: Db, userId: string, resumeId: string, baseVersion: number) {

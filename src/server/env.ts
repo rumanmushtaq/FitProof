@@ -16,6 +16,11 @@ const schema = z.object({
   // workflow right away instead of on its schedule. GITHUB_REPO ("owner/name") defaults to the repo
   // Vercel deployed from (VERCEL_GIT_REPO_OWNER/VERCEL_GIT_REPO_SLUG).
   CLAUDE_HELPER_SECRET: z.string().optional(),
+  // Or, without a shared secret: GitHub workflows of this account's repositories may call the helper
+  // API with GitHub's OIDC token (src/server/services/github-oidc.ts), and CLAUDE_HELPER_WAKE_URL is
+  // a URL that starts that workflow when sent this site's Vercel OIDC token.
+  CLAUDE_HELPER_GITHUB_OWNER: z.string().optional(),
+  CLAUDE_HELPER_WAKE_URL: z.string().url().optional(),
   GITHUB_ACTIONS_TOKEN: z.string().optional(),
   GITHUB_REPO: z.string().optional(),
   VERCEL_GIT_REPO_OWNER: z.string().optional(),
