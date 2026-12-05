@@ -20,7 +20,7 @@ export default async function SettingsPage() {
   return (
     <div>
       <PageHeader title="Settings" description="Manage your account, security and data." />
-      <div className="flex max-w-3xl flex-col gap-6">
+      <div className="grid items-start gap-6 xl:grid-cols-2">
         <Card>
           <CardHeader>
             <div>

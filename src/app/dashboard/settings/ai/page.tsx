@@ -39,13 +39,13 @@ export default async function AiStatusPage() {
         title="AI status"
         description="Which parts of Fitproof use an AI model right now, and what runs without one."
       />
-      <div className="flex max-w-3xl flex-col gap-6">
+      <div className="grid items-start gap-6 xl:grid-cols-2">
         {error ? (
-          <Alert tone="danger" title="AI settings have an error">
+          <Alert tone="danger" title="AI settings have an error" className="xl:col-span-2">
             {error} Fix the variable in your hosting settings and redeploy.
           </Alert>
         ) : (
-          <Alert tone={ready ? "success" : "info"} title={ready ? `AI is on for ${ready} of ${tasks.length} tasks` : "Running without AI"}>
+          <Alert tone={ready ? "success" : "info"} title={ready ? `AI is on for ${ready} of ${tasks.length} tasks` : "Running without AI"} className="xl:col-span-2">
             {ready === tasks.length
               ? "Reading job ads, reading resumes and rewording tailored resumes use the models below. Scores never come from AI."
               : ready
@@ -55,7 +55,7 @@ export default async function AiStatusPage() {
         )}
 
         {tasks.length > 0 && (
-          <Card>
+          <Card className="xl:col-span-2">
             <CardHeader>
               <div>
                 <CardTitle>AI tasks</CardTitle>

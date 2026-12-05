@@ -11,7 +11,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
       <div className="flex min-w-0 flex-1 flex-col bg-[radial-gradient(56rem_22rem_at_75%_-6rem,color-mix(in_oklch,var(--primary)_11%,transparent),transparent)] bg-no-repeat">
         <Topbar user={{ name: user.name, email: user.email }} />
         {!user.emailVerified && <VerifyBanner />}
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6 lg:px-10 lg:py-10">{children}</main>
+        <main className="mx-auto w-full max-w-[100rem] flex-1 px-4 py-8 sm:px-6 lg:px-8 2xl:px-10 lg:py-10">{children}</main>
       </div>
     </div>
   );

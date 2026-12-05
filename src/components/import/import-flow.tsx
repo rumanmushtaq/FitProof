@@ -89,7 +89,7 @@ function UploadStep({ aiEnabled, onParsed }: { aiEnabled: boolean; onParsed: (p:
   };
 
   return (
-    <div className="flex max-w-3xl flex-col gap-5">
+    <div className="flex max-w-5xl flex-col gap-5">
       {!aiEnabled && (
         <Alert tone="info" title="Reading with rule-based parsing">
           No AI provider is configured, so resumes are read with rules. It works best on resumes with clear headings (Experience, Projects, Education, Skills). You&apos;ll review everything before it&apos;s saved.
@@ -406,7 +406,7 @@ function ReviewStep({ preview, onChange, onBack, onDone }: { preview: ImportPrev
       )}
 
       <div className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-surface/95 backdrop-blur supports-[backdrop-filter]:bg-surface/80 lg:left-60">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-6 py-3">
+        <div className="mx-auto flex max-w-[100rem] flex-wrap items-center justify-between gap-3 px-6 py-3">
           <p className="text-sm text-muted-foreground" aria-live="polite">
             {missingDates ? (
               <span className="text-warning-ink">{missingDates} role{missingDates > 1 ? "s need" : " needs"} a start date.</span>
@@ -467,7 +467,7 @@ function Done({ result }: { result: { basics: number; skills: number; roles: num
     ["Profile fields", result.basics, "/dashboard/profile"],
   ] as const;
   return (
-    <Card className="max-w-2xl">
+    <Card className="max-w-4xl">
       <CardContent className="flex flex-col gap-5">
         <div className="flex items-center gap-3">
           <span className="grid size-10 place-items-center rounded-full bg-success-soft text-success"><Check className="size-5" aria-hidden /></span>

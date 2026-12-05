@@ -59,7 +59,7 @@ export default async function RecommendationsPage() {
                 <h2 id={`grp-${g.title}`} className="text-lg font-semibold">{g.title} <span className="font-normal text-muted-foreground tabular-nums">({items.length})</span></h2>
                 <p className="text-sm text-muted-foreground">{g.hint}</p>
               </div>
-              <ul className="grid gap-3 md:grid-cols-2">
+              <ul className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
                 {items.map((r) => (
                   <li key={r.id}>
                     <Link href={`/dashboard/recommendations/${r.id}`} className="group flex h-full flex-col gap-2.5 rounded-lg border border-border bg-surface p-4 transition-colors hover:border-foreground/40 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30">

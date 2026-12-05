@@ -31,7 +31,7 @@ function showWarnings(warnings: string[] | undefined) {
 export function NewJobForm({ aiEnabled }: { aiEnabled: boolean }) {
   const [tab, setTab] = React.useState("paste");
   return (
-    <div className="flex max-w-3xl flex-col gap-5">
+    <div className="flex max-w-5xl flex-col gap-5">
       {!aiEnabled && (
         <Alert tone="info" title="No AI provider configured">
           Requirements will be extracted with rule-based parsing; you can review and edit them.

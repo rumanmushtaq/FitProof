@@ -36,7 +36,7 @@ export default async function InterviewsPage() {
       ) : (
         <>
           {started.length > 0 && (
-            <ul className="grid gap-3 md:grid-cols-2">
+            <ul className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
               {started.map((s) => {
                 const pct = Math.round((s.practiced / s.total) * 100);
                 return (

@@ -98,7 +98,7 @@ export function ProjectsManager({ items }: { items: ProjectItem[] }) {
           }
         />
       ) : (
-        <ol className="flex flex-col gap-4">
+        <ol className="grid items-start gap-4 2xl:grid-cols-2">
           {list.map((p, i) => {
             const range = formatRange(p.startDate, p.endDate);
             return (

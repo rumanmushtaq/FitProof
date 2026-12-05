@@ -57,7 +57,7 @@ export function EducationManager({ items }: { items: EducationItem[] }) {
           }
         />
       ) : (
-        <ol className="flex flex-col gap-3">
+        <ol className="grid items-start gap-3 xl:grid-cols-2">
           {list.map((x, i) => {
             const range = eduRange(x.startDate, x.endDate);
             return (

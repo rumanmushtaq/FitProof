@@ -54,7 +54,7 @@ export function CertificationsManager({ items }: { items: CertificationItem[] })
           }
         />
       ) : (
-        <ol className="grid gap-3 md:grid-cols-2">
+        <ol className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
           {list.map((c, i) => (
             <li key={c.id} className="min-w-0">
               <Card className={cn("flex h-full flex-col gap-3 p-5", c.expiry === "expired" && "bg-surface-2")}>
