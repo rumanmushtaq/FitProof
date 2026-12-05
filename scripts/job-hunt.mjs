@@ -308,6 +308,10 @@ async function main() {
     }));
   }
   for (const [name, v] of Object.entries(sources)) log(`${name}: ${typeof v === 'number' ? `${v} jobs` : v}`);
+  // A board can list one job in several categories: send it once.
+  const unique = [...new Map(all.map((l) => [`${l.source}\u0000${l.externalId}`, l])).values()];
+  all.length = 0;
+  all.push(...unique);
   if (DRY) return log(`Dry run: ${all.length} jobs, nothing sent.`);
 
   let added = 0;

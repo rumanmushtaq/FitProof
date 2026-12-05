@@ -38,6 +38,11 @@ describe("job hunt", () => {
     expect(feed.items.find((i) => i.title === "Senior Full Stack Engineer")?.snippet).toContain("Kubernetes");
   });
 
+  it("takes a job sent twice in one batch", async () => {
+    const twice = listing({ source: "weworkremotely", externalId: "https://weworkremotely.com/remote-jobs/x", url: "https://weworkremotely.com/remote-jobs/x", title: "Platform Engineer", company: "Zeta", location: "USA Only" });
+    expect(await hunt.ingestListings(db, [twice, twice])).toEqual({ added: 1, seen: 1, rejected: 0 });
+  });
+
   it("shows one row per job across boards, scored, and only jobs open to Pakistan by default", async () => {
     await hunt.ingestListings(db, [listing({ source: "himalayas", externalId: "h1", url: "https://himalayas.app/x", title: "Senior Full-Stack Engineer (Remote)", description: "TypeScript" })]);
     const open = await hunt.getFeed(db, uid, {});
@@ -45,7 +50,7 @@ describe("job hunt", () => {
     expect(open.items[0].sources.sort()).toEqual(["himalayas", "remotive"]);
     expect(open.items[0].score).toBe(56); // 4 of 5 skills, no job titles in this profile yet
     expect(open.items[0].missing).toContain("Kubernetes");
-    expect((await hunt.getFeed(db, uid, { scope: "all" })).total).toBe(2);
+    expect((await hunt.getFeed(db, uid, { scope: "all" })).total).toBe(3);
   });
 
   it("counts jobs as new until the feed is opened, and keeps saved and hidden jobs apart", async () => {

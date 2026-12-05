@@ -45,11 +45,13 @@ export async function ingestListings(db: Db, raw: ListingInput[]) {
       },
     ];
   });
-  if (!rows.length) return { added: 0, seen: 0, rejected: raw.length };
+  // One upsert cannot touch a row twice: a job listed in two categories of the same board comes once.
+  const unique = [...new Map(rows.map((r) => [`${r.source}\u0000${r.externalId}`, r])).values()];
+  if (!unique.length) return { added: 0, seen: 0, rejected: raw.length };
   const now = new Date();
   const result = await db
     .insert(t.jobListings)
-    .values(rows)
+    .values(unique)
     .onConflictDoUpdate({
       target: [t.jobListings.source, t.jobListings.externalId],
       set: {
@@ -68,7 +70,7 @@ export async function ingestListings(db: Db, raw: ListingInput[]) {
     // xmax = 0 only for rows this statement inserted.
     .returning({ inserted: sql<boolean>`(xmax = 0)` });
   const added = result.filter((r) => r.inserted).length;
-  return { added, seen: result.length - added, rejected: raw.length - rows.length };
+  return { added, seen: raw.length - (raw.length - rows.length) - added, rejected: raw.length - rows.length };
 }
 
 export async function recordRun(db: Db, run: { sources: Record<string, unknown>; added: number; seen: number }) {
