@@ -126,11 +126,12 @@ export function tailorResume(
     };
   });
 
-  /* projects: only finished work; most relevant first */
+  /* projects: only finished work; most relevant first. Bullets already under a role are not repeated. */
+  const roleBullets = new Set(p.experiences.flatMap((e) => [...e.achievements, ...e.responsibilities]).map((b) => b.trim().toLowerCase()));
   const projects = p.projects
     .filter((x) => x.status === "completed" && x.verification === "verified")
     .map((x, idx) => {
-      const texts = [...x.responsibilities, ...x.features, ...x.outcomes];
+      const texts = [...x.responsibilities, ...x.features, ...x.outcomes].filter((b) => !roleBullets.has(b.trim().toLowerCase()));
       const rel = relevance([x.title, x.description, x.problem ?? "", x.architecture ?? "", ...texts].join("\n"), ctx, x.skills.map(canonicalSlug));
       return {
         id: `proj${idx}`,

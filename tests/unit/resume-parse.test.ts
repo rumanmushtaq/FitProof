@@ -104,3 +104,51 @@ GitHub: github.com/sarakhan/chat
     expect(draft.projects[1].bullets).toEqual(["Real-time dashboard"]);
   });
 });
+
+describe("projects listed inside each job", () => {
+  // Fictional, in the layout of resumes exported from Word: no bullet markers, wrapped lines.
+  const RESUME = `ALI RAZA
+Full-Stack Developer | TypeScript | Next.js
+Karachi, Pakistan | ali@example.com
+WORK EXPERIENCE
+Full Stack Developer | Acme Labs (Berlin-based) Mar 2024 - Present
+Project: TrackIt, Fleet Tracking Platform (trackit.example.com)
+Next.js | NestJS | PostgreSQL
+Built live vehicle tracking for 2,000 trucks with map views and alerts for late deliveries, route changes and long
+stops.
+Designed the PostgreSQL schema for trips and drivers.
+Project: Swift Desk, Support Inbox
+NestJS | MySQL
+Led the team building Swift Desk, a shared support inbox.
+Backend Developer | Beta Soft Jan 2022 - Feb 2024
+Project: PayFast, Payments API
+Node.js | Express | MongoDB
+Built the payments API used by 40 shops.
+EDUCATION
+BS Computer Science | FAST University | 2018 - 2022`;
+  const { draft, warnings } = heuristicParseResume(RESUME);
+
+  it("keeps one role per job, with dates and its projects' bullets", () => {
+    expect(warnings).toEqual([]);
+    expect(draft.experiences.map((e) => [e.title, e.company, e.startDate, e.current])).toEqual([
+      ["Full Stack Developer", "Acme Labs (Berlin-based)", "2024-03", true],
+      ["Backend Developer", "Beta Soft", "2022-01", false],
+    ]);
+    expect(draft.experiences[0].bullets).toEqual([
+      "Built live vehicle tracking for 2,000 trucks with map views and alerts for late deliveries, route changes and long stops.",
+      "Designed the PostgreSQL schema for trips and drivers.",
+      "Led the team building Swift Desk, a shared support inbox.",
+    ]);
+    expect(draft.experiences[0].skills).toEqual(expect.arrayContaining(["Next.js", "NestJS", "MySQL"]));
+  });
+
+  it("turns each Project: block into a project with its link and tech line", () => {
+    expect(draft.projects.map((p) => [p.title, p.description, p.liveUrl])).toEqual([
+      ["TrackIt", "Fleet Tracking Platform", "https://trackit.example.com"],
+      ["Swift Desk", "Support Inbox", null],
+      ["PayFast", "Payments API", null],
+    ]);
+    expect(draft.projects[1].skills).toEqual(["NestJS", "MySQL"]); // "Swift" in the name is not a skill
+    expect(draft.basics.currentTitle).toBe("Full-Stack Developer");
+  });
+});

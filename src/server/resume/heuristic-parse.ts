@@ -150,6 +150,7 @@ function parseExperience(lines: string[]): DraftExperience[] {
     const range = findRange(headerText) ?? findRange(e.body.slice(0, 1).join(" "));
     const parts = splitParts(headerText.replace(range?.match ?? "\u0000", " ").replace(/\(\s*\)/g, ""))
       .map((p) => p.replace(/^[,|()\s]+|[,|()\s]+$/g, ""))
+      .map((p) => (p.split("(").length > p.split(")").length ? `${p})` : p)) // "Devorbis (Denmark-based)" keeps its ")"
       .filter((p) => p && p.replace(new RegExp(DATE, "gi"), "").replace(/[\s/.,\-–—]+/g, "").length >= 2);
     const titleIdx = parts.findIndex((p) => ROLE_WORDS.test(p));
     const title = titleIdx >= 0 ? parts[titleIdx] : (parts[0] ?? "");
@@ -171,6 +172,108 @@ function parseExperience(lines: string[]): DraftExperience[] {
     });
   }
   return out;
+}
+
+/* ------------------------------------------ projects nested inside roles */
+
+const NESTED_PROJECT_RE = /^\s*project\s*[:–—-]\s*/i;
+const DOMAIN_RE = /^(https?:\/\/)?(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?$/i;
+
+/** "Next.js | NestJS | TypeScript": a line that only lists technologies. */
+const isTechLine = (l: string) => {
+  const parts = l.split(/\s*\|\s*/);
+  return parts.length >= 2 && parts.every((p) => p.length > 0 && p.length <= 40) && !/[.;]$/.test(l);
+};
+
+/**
+ * Prose lines → bullets. Resumes exported from Word or Docs often lose their
+ * bullet markers, and PDF text breaks long bullets over lines: a line joins the
+ * one before it when that one did not end a sentence and was a full-width line
+ * or the new line starts in lower case.
+ */
+function proseBullets(lines: string[]): string[] {
+  const out: string[] = [];
+  for (const raw of lines) {
+    const text = stripBullet(raw);
+    if (!text) continue;
+    const prev = out.at(-1);
+    if (!isBullet(raw) && prev && !/[.!?]$/.test(prev) && (prev.length >= 90 || /^[a-z(]/.test(text))) out[out.length - 1] = `${prev} ${text}`;
+    else out.push(text);
+  }
+  return out.filter((b) => b.length > 3).map((b) => b.slice(0, 600));
+}
+
+/** "Project: QAgent, AI Website Testing Platform (qagent.insigniabiz.com)" + tech line + bullets. */
+function parseNestedProject(lines: string[]): DraftProject | null {
+  let head = clean(lines[0].replace(NESTED_PROJECT_RE, ""));
+  let link: string | null = null;
+  let note = "";
+  const paren = head.match(/\s*\(([^()]+)\)\s*$/);
+  if (paren) {
+    head = head.slice(0, paren.index).trim();
+    if (DOMAIN_RE.test(paren[1].trim())) link = paren[1].trim().startsWith("http") ? paren[1].trim() : `https://${paren[1].trim()}`;
+    else note = paren[1].trim();
+  }
+  const comma = head.indexOf(", ");
+  const title = (comma > 0 ? head.slice(0, comma) : head).trim();
+  if (!title) return null;
+  const description = [comma > 0 ? head.slice(comma + 2) : "", note].filter(Boolean).join(" · ");
+  const rest = lines.slice(1);
+  const techIdx = rest.findIndex((l) => isTechLine(clean(l)));
+  const tech = techIdx >= 0 && techIdx <= 1 ? clean(rest[techIdx]).split(/\s*\|\s*/) : [];
+  const body = rest.filter((_, i) => !(techIdx >= 0 && techIdx <= 1 && i === techIdx));
+  // A product name is not a skill: "Swift CRM" does not mean Swift was used.
+  const inTitle = (name: string) => new RegExp(`\\b${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(title);
+  const found = findSkillsInText(body.join("\n")).map((s) => s.name).filter((n) => !inTitle(n));
+  const skills = new Set([...tech.map((t) => lookupSkill(t)?.name ?? t), ...found]);
+  return {
+    title: title.slice(0, 160),
+    description: description.slice(0, 2000),
+    bullets: proseBullets(body).slice(0, 30),
+    skills: [...skills].slice(0, 40),
+    githubUrl: link && /github|gitlab/i.test(link) ? link : null,
+    liveUrl: link && !/github|gitlab/i.test(link) ? link : null,
+  };
+}
+
+/**
+ * Some resumes list projects inside each job: "Title | Company  Feb 2026 - Present",
+ * then "Project: …" blocks with a tech line and bullets. Each block becomes a
+ * project, and its bullets and technologies also belong to the role it sits in.
+ * Returns null when the section has no such blocks, so the usual parser runs.
+ */
+function parseRolesWithProjects(lines: string[]): { experiences: DraftExperience[]; projects: DraftProject[] } | null {
+  if (!lines.some((l) => NESTED_PROJECT_RE.test(l))) return null;
+  type Group = { header: string[]; intro: string[]; projects: string[][] };
+  const groups: Group[] = [];
+  let project: string[] | null = null;
+  for (const raw of lines) {
+    const line = clean(raw);
+    if (!line) continue;
+    const roleHeader = !isBullet(raw) && line.length <= 140 && RANGE_RE.test(line) && !NESTED_PROJECT_RE.test(line);
+    if (roleHeader) {
+      groups.push({ header: [line], intro: [], projects: [] });
+      project = null;
+    } else if (NESTED_PROJECT_RE.test(line)) {
+      if (!groups.length) groups.push({ header: [], intro: [], projects: [] });
+      project = [line];
+      groups.at(-1)!.projects.push(project);
+    } else if (project) project.push(raw);
+    else if (groups.length) groups.at(-1)!.intro.push(raw);
+  }
+  const experiences: DraftExperience[] = [];
+  const projects: DraftProject[] = [];
+  for (const g of groups) {
+    const own = g.projects.map(parseNestedProject).filter((p): p is DraftProject => !!p);
+    projects.push(...own);
+    if (!g.header.length) continue;
+    const [role] = parseExperience(g.header);
+    if (!role) continue;
+    const bullets = [...proseBullets(g.intro), ...own.flatMap((p) => p.bullets)];
+    const skills = new Set([...role.skills, ...findSkillsInText(g.intro.join("\n")).map((s) => s.name), ...own.flatMap((p) => p.skills)]);
+    experiences.push({ ...role, bullets: bullets.slice(0, 30), skills: [...skills].slice(0, 40) });
+  }
+  return { experiences, projects };
 }
 
 function parseProjects(lines: string[]): DraftProject[] {
@@ -300,7 +403,8 @@ export function heuristicParseResume(text: string): { draft: ProfileDraft; warni
     .slice(0, 5)
     .map((l) => l.split(/\s*[|,]\s*/)[0])
     .find((l) => /^[A-Za-z][A-Za-z.'-]+(?:\s+[A-Za-z][A-Za-z.'-]+){1,3}$/.test(l) && !ROLE_WORDS.test(l));
-  const titleLine = headerLines.slice(0, 6).find((l) => l !== nameLine && ROLE_WORDS.test(l) && l.length < 90 && !EMAIL_RE.test(l));
+  // "Full-Stack Software Engineer | TypeScript | Next.js | …": only the first part has to look like a title.
+  const titleLine = headerLines.slice(0, 6).find((l) => l !== nameLine && !EMAIL_RE.test(l) && ROLE_WORDS.test(l.split(/\s*[|•·]\s*/)[0]) && l.split(/\s*[|•·]\s*/)[0].length < 90);
   const locationLine = headerLines
     .flatMap((l) => l.split(/\s*[|•·]\s*/))
     .find((p) => /^[A-Z][a-zA-Z .]+,\s*[A-Z][a-zA-Z .]+$/.test(p.trim()) && !ROLE_WORDS.test(p));
@@ -319,6 +423,7 @@ export function heuristicParseResume(text: string): { draft: ProfileDraft; warni
     return true;
   });
 
+  const nested = parseRolesWithProjects(sections.experience);
   const draft: ProfileDraft = {
     basics: {
       fullName: nameLine ?? null,
@@ -332,8 +437,8 @@ export function heuristicParseResume(text: string): { draft: ProfileDraft; warni
       summary: summaryText ? summaryText.slice(0, 2000) : null,
     },
     skills: skills.slice(0, 150),
-    experiences: parseExperience(sections.experience).slice(0, 30),
-    projects: parseProjects(sections.projects).slice(0, 40),
+    experiences: (nested?.experiences ?? parseExperience(sections.experience)).slice(0, 30),
+    projects: [...(nested?.projects ?? []), ...parseProjects(sections.projects)].slice(0, 40),
     education: parseEducation(sections.education).slice(0, 15),
     certifications: parseCertifications(sections.certifications).slice(0, 40),
   };
