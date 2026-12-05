@@ -367,10 +367,12 @@ function parseCertifications(lines: string[]): DraftCertification[] {
 function parseSkillsSection(lines: string[]): string[] {
   const out: string[] = [];
   for (const raw of lines) {
-    // "Languages: Python, Go" → drop the label
-    const l = stripBullet(raw).replace(/^[A-Za-z &/]{2,40}:\s*/, "");
+    // "Languages: Python, Go" or "Data, AI & Web3: PostgreSQL" → drop the label
+    const l = stripBullet(raw).replace(/^[A-Za-z0-9 ,&/]{2,40}:\s*/, "");
     for (const item of l.split(/\s*[,;|•·]\s*|\s{2,}|\s\/\s/)) {
-      const t = item.replace(/^(and|&)\s+/i, "").replace(/[.()]+$/g, "").trim();
+      // Trailing dots and stray brackets go; "JavaScript (ES6+)" keeps its own.
+      let t = item.replace(/^(and|&)\s+/i, "").replace(/\.+$/, "").trim();
+      while (t.endsWith("(") || (t.endsWith(")") && t.split(")").length > t.split("(").length)) t = t.slice(0, -1).trim();
       if (t.length < 1 || t.length > 40 || t.split(" ").length > 4) continue;
       out.push(lookupSkill(t)?.name ?? t);
     }
@@ -413,8 +415,18 @@ export function heuristicParseResume(text: string): { draft: ProfileDraft; warni
     sections.summary.map(clean).filter(Boolean).join(" ") ||
     headerLines.filter((l) => l.length > 120).join(" ");
 
+  const nested = parseRolesWithProjects(sections.experience);
   const sectionSkills = parseSkillsSection(sections.skills);
-  const textSkills = findSkillsInText(all).map((s) => s.name);
+  // A skill named only inside a product name ("Swift CRM") is not a skill the person used.
+  const productNames = (nested?.projects ?? []).map((p) => p.title);
+  const named = (skill: string) => new RegExp(`\\b${skill.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "gi");
+  const onlyInProductNames = (skill: string) => {
+    const inNames = productNames.reduce((n, t) => n + (t.match(named(skill))?.length ?? 0), 0);
+    const inText = all.match(named(skill))?.length ?? 0;
+    // Each product name usually appears twice: in its heading and in a bullet that names it.
+    return inNames > 0 && inText <= inNames * 2;
+  };
+  const textSkills = findSkillsInText(all).map((s) => s.name).filter((n) => !onlyInProductNames(n));
   const seen = new Set<string>();
   const skills = [...sectionSkills, ...textSkills].filter((s) => {
     const k = (lookupSkill(s)?.slug ?? s.toLowerCase()).trim();
@@ -423,7 +435,6 @@ export function heuristicParseResume(text: string): { draft: ProfileDraft; warni
     return true;
   });
 
-  const nested = parseRolesWithProjects(sections.experience);
   const draft: ProfileDraft = {
     basics: {
       fullName: nameLine ?? null,

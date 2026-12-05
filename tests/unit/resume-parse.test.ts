@@ -152,3 +152,24 @@ BS Computer Science | FAST University | 2018 - 2022`;
     expect(draft.basics.currentTitle).toBe("Full-Stack Developer");
   });
 });
+
+describe("skills section", () => {
+  it("drops multi-word labels and keeps a skill's own brackets", () => {
+    const { draft } = heuristicParseResume(`ALI RAZA
+ali@example.com
+TECHNICAL SKILLS
+Languages: TypeScript, JavaScript (ES6+), SQL
+Data, AI & Web3: PostgreSQL, MongoDB
+DevOps & Process: Docker, Azure DevOps Pipelines (CI/CD), Git
+WORK EXPERIENCE
+Developer | Beta Soft Jan 2022 - Feb 2024
+Project: Swift Desk, Support Inbox
+NestJS | MySQL
+Led the team building Swift Desk, a shared support inbox.`);
+    expect(draft.skills).toEqual(expect.arrayContaining(["TypeScript", "PostgreSQL", "MongoDB", "Docker"]));
+    expect(draft.skills.some((s) => /^Data$|AI & Web3/.test(s))).toBe(false);
+    expect(draft.skills.find((s) => s.startsWith("JavaScript ("))).toBe("JavaScript (ES6+)");
+    expect(draft.skills.find((s) => s.startsWith("Azure DevOps Pipelines"))).toBe("Azure DevOps Pipelines (CI/CD)");
+    expect(draft.skills).not.toContain("Swift");
+  });
+});
