@@ -9,6 +9,7 @@ import {
   LayoutDashboard,
   Lightbulb,
   MessagesSquare,
+  Radar,
   Settings,
   Sparkles,
   Target,
@@ -38,6 +39,7 @@ export const NAV: NavGroup[] = [
   {
     label: "Applications",
     items: [
+      { href: "/dashboard/hunt", label: "Job feed", icon: Radar },
       { href: "/dashboard/jobs", label: "Jobs & matching", icon: Target },
       { href: "/dashboard/resumes", label: "Resumes", icon: FileText },
       { href: "/dashboard/recommendations", label: "Project ideas", icon: Lightbulb },

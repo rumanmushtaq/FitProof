@@ -1,6 +1,8 @@
 /**
  * Apply SQL migrations in ./drizzle to the database at DATABASE_URL (production / Docker).
  * Local dev with PGlite migrates automatically on first request.
+ * Vercel runs this before every build (the "vercel-build" script), so a deploy whose code
+ * needs a new table fails instead of going live without it.
  */
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";

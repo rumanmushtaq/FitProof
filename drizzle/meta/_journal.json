@@ -29,6 +29,13 @@
       "when": 1796367756265,
       "tag": "0003_claude_jobs",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796503819985,
+      "tag": "0004_job_hunt",
+      "breakpoints": true
     }
   ]
 }

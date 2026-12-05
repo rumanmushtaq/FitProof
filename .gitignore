@@ -48,3 +48,6 @@ next-env.d.ts
 
 # keep the template env file
 !.env.example
+/scripts/node_modules
+/scripts/package.json
+/scripts/package-lock.json

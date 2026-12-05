@@ -1,0 +1,37 @@
+# Job hunt: collects remote developer jobs from job boards, company career pages and (optionally) your
+# LinkedIn / Indeed / Glassdoor / Rozee alert emails, and sends them to Fitproof's Job feed.
+# Every run sends each source's full current list, so a run GitHub starts late or skips loses nothing.
+# Sign-in: GitHub's OIDC token (Fitproof's CLAUDE_HELPER_GITHUB_OWNER setting), no shared secret.
+# Optional repository secrets for alert emails: GMAIL_USER and GMAIL_APP_PASSWORD (a Google app password;
+# the mailbox is only read). The repository is public, so the script prints counts only.
+name: job-hunt
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+concurrency:
+  group: job-hunt
+  cancel-in-progress: false
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  hunt:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      HUNT_FITPROOF_URL: https://fitproof-five.vercel.app
+      GMAIL_USER: ${{ secrets.GMAIL_USER }}
+      GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install the email reader
+        if: env.GMAIL_USER != '' && env.GMAIL_APP_PASSWORD != ''
+        run: npm install --prefix scripts --no-audit --no-fund imapflow@2 mailparser@3
+      - name: Hunt
+        run: node scripts/job-hunt.mjs

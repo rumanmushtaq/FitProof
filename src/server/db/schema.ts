@@ -152,6 +152,8 @@ export const userProfiles = pgTable("user_profiles", {
   careerObjective: text("career_objective"),
   summary: text("summary"),
   preferredTitles: text("preferred_titles").array().notNull().default(sql`'{}'::text[]`),
+  /** Last time the user opened the job feed; newer listings count as new. */
+  feedSeenAt: timestamp("feed_seen_at", { withTimezone: true }),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
@@ -622,3 +624,82 @@ export const claudeJobs = pgTable(
   },
   (t) => [index("claude_jobs_status_idx").on(t.status, t.createdAt), index("claude_jobs_resume_idx").on(t.resumeId, t.createdAt)],
 );
+
+/* --------------------------------------------------------------- job hunt */
+
+/**
+ * Jobs found by the job hunt (scripts/job-hunt.mjs on GitHub Actions): public
+ * job boards, company career pages and the owner's LinkedIn/Indeed alert
+ * emails. Shared by all users; each user's feed scores them against their own
+ * profile. A listing is never deleted while it is still being seen, so no job
+ * found once is lost; `lastSeenAt` tells which ones are still open.
+ */
+export const jobListings = pgTable(
+  "job_listings",
+  {
+    id: id(),
+    source: text("source").notNull(), // remotive | remoteok | himalayas | weworkremotely | jobicy | arbeitnow | greenhouse | ashby | lever | linkedin | indeed | ...
+    externalId: text("external_id").notNull(),
+    /** Same job posted on several sources: company + title, normalised. */
+    dupKey: text("dup_key").notNull(),
+    url: text("url").notNull(),
+    title: text("title").notNull(),
+    company: text("company").notNull().default(""),
+    location: text("location").notNull().default(""),
+    /** Where remote candidates may live: "worldwide", "asia", or a region-limited text such as "USA only". */
+    region: text("region").notNull().default(""),
+    openToPakistan: boolean("open_to_pakistan").notNull().default(false),
+    remote: boolean("remote").notNull().default(true),
+    salary: text("salary"),
+    description: text("description").notNull().default(""),
+    skills: text("skills").array().notNull().default(sql`'{}'::text[]`),
+    postedAt: timestamp("posted_at", { withTimezone: true }),
+    firstSeenAt: timestamp("first_seen_at", { withTimezone: true }).notNull().defaultNow(),
+    lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("job_listings_source_ext_idx").on(t.source, t.externalId),
+    index("job_listings_first_seen_idx").on(t.firstSeenAt),
+    index("job_listings_dup_idx").on(t.dupKey),
+  ],
+);
+
+/** A user's choices on a listing: saved, hidden or applied. No row means new. */
+export const jobListingStates = pgTable(
+  "job_listing_states",
+  {
+    userId: userRef(),
+    listingId: uuid("listing_id")
+      .notNull()
+      .references(() => jobListings.id, { onDelete: "cascade" }),
+    status: text("status").notNull(), // saved | hidden | applied | seen (choice cleared, analysis link kept)
+    /** The job description created from this listing ("Analyze"). */
+    jobId: uuid("job_id").references(() => jobDescriptions.id, { onDelete: "set null" }),
+    updatedAt: updatedAt(),
+  },
+  (t) => [uniqueIndex("job_listing_states_pk").on(t.userId, t.listingId)],
+);
+
+/** Company career pages the job hunt reads (Greenhouse, Ashby or Lever boards). */
+export const huntCompanies = pgTable(
+  "hunt_companies",
+  {
+    id: id(),
+    ats: text("ats").notNull(), // greenhouse | ashby | lever
+    token: text("token").notNull(),
+    name: text("name").notNull(),
+    addedBy: uuid("added_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("hunt_companies_ats_token_idx").on(t.ats, t.token)],
+);
+
+/** Each job hunt run, so the feed can say when it last checked and what failed. */
+export const huntRuns = pgTable("hunt_runs", {
+  id: id(),
+  startedAt: timestamp("started_at", { withTimezone: true }).notNull().defaultNow(),
+  /** Per source: how many jobs it returned, or the error. */
+  sources: jsonb("sources").notNull().default(sql`'{}'::jsonb`),
+  added: integer("added").notNull().default(0),
+  seen: integer("seen").notNull().default(0),
+});
