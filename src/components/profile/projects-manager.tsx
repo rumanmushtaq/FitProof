@@ -17,7 +17,7 @@ import { TagInput } from "@/components/ui/tag-input";
 import { Tooltip } from "@/components/ui/tooltip";
 import { useAction } from "@/lib/hooks/use-action";
 import { SKILL_CATALOG } from "@/lib/taxonomy";
-import { formatRange } from "@/lib/utils";
+import { cn, formatRange } from "@/lib/utils";
 import { projectSchema } from "@/lib/validation/profile";
 import { deleteProjectAction, saveProjectAction } from "@/server/actions/profile";
 import { applyServerErrors, aria, firstError, toMonth } from "./form-utils";
@@ -151,7 +151,7 @@ export function ProjectsManager({ items }: { items: ProjectItem[] }) {
                   )}
 
                   {(p.responsibilities.length > 0 || p.features.length > 0 || p.outcomes.length > 0) && (
-                    <div className="mt-4 grid gap-4 border-t border-border pt-4 md:grid-cols-3">
+                    <div className={cn("mt-4 grid gap-4 border-t border-border pt-4", ["", "", "md:grid-cols-2", "md:grid-cols-3"][[p.responsibilities, p.features, p.outcomes].filter((l) => l.length > 0).length])}>
                       {p.responsibilities.length > 0 && (
                         <div className="flex flex-col gap-2">
                           <SectionLabel>Responsibilities</SectionLabel>
