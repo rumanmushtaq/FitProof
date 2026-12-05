@@ -102,7 +102,7 @@ export default async function HuntPage({ searchParams }: { searchParams: Params 
               <option value="newest">Newest first</option>
               <option value="fit">Best fit first</option>
             </NativeSelect>
-            <Button type="submit" variant="secondary">Apply</Button>
+            <Button type="submit" variant="secondary" className="h-10">Apply</Button>
           </form>
 
           {feed.items.length === 0 ? (
