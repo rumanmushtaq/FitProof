@@ -10,6 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { PageHeader } from "@/components/ui/page-header";
 import { aiStatus } from "@/server/ai/provider";
 import { requireUserPage } from "@/server/auth/session";
+import { emailConfigured } from "@/server/email";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -43,7 +44,7 @@ export default async function SettingsPage() {
                 ) : (
                   <span className="flex flex-wrap items-center gap-2">
                     <Badge tone="warning"><MailWarning aria-hidden /> Not verified</Badge>
-                    <ResendVerificationButton />
+                    {emailConfigured() ? <ResendVerificationButton /> : <span className="text-[13px] text-muted-foreground">Verification emails start once email sending (SMTP_URL) is set up.</span>}
                   </span>
                 )}
               </dd>
