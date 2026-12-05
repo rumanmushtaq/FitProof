@@ -23,6 +23,11 @@ export async function extractText(buf: Uint8Array): Promise<{ kind: DocKind; tex
       // pdfjs legacy build: runs on Node 20+ (the modern build needs Node 22's global Iterator).
       // Evaluation and font loading are disabled: the PDF is treated as data only.
       const pdfjs = await import("pdfjs-dist/legacy/build/pdf.mjs");
+      // pdfjs loads its worker with a computed import path, which Vercel's file tracing misses
+      // ("Cannot find module .../pdf.worker.mjs"). Importing it here gets it bundled, and pdfjs
+      // uses globalThis.pdfjsWorker instead of loading the file itself.
+      const g = globalThis as { pdfjsWorker?: unknown };
+      g.pdfjsWorker ??= await import("pdfjs-dist/legacy/build/pdf.worker.mjs");
       const doc = await pdfjs.getDocument({ data: new Uint8Array(buf), isEvalSupported: false, disableFontFace: true, useSystemFonts: false, stopAtErrors: false }).promise;
       const pages: string[] = [];
       for (let i = 1; i <= Math.min(doc.numPages, 20); i++) {
