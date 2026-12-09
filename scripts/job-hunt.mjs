@@ -1,5 +1,7 @@
 #!/usr/bin/env node
-// Job hunt: collects remote developer jobs from public job boards, company career pages and (optionally) your
+// Job hunt: collects remote developer jobs from public job boards (Himalayas, We Work Remotely, RemoteOK,
+// Remotive, Jobicy, Arbeitnow, Working Nomads, Remote First Jobs, Jobspresso, NoDesk, Golang Projects,
+// python.org, Landing.jobs, Hacker News "Who is hiring?"), company career pages and (optionally) your
 // LinkedIn / Indeed / Glassdoor / Rozee job alert emails, and sends them all to Fitproof, which removes
 // duplicates and scores each job against every profile. Runs on GitHub Actions (.github/workflows/job-hunt.yml).
 //
@@ -128,6 +130,134 @@ async function weworkremotely() {
       out.push({
         source: 'weworkremotely', externalId: link, url: link, title: rest.join(': ') || full, company: rest.length ? company : '',
         location: tag('region'), remote: true, salary: null, description: htmlToText(tag('description')), postedAt: iso(tag('pubDate')),
+      });
+    }
+  }
+  return out;
+}
+
+/** RSS <item>s with a getter for each tag (CDATA unwrapped, entities decoded). */
+async function rssItems(url) {
+  const xml = await getText(url);
+  return xml.split(/<item[\s>]/).slice(1).map((item) => (n) => {
+    const m = item.match(new RegExp(`<${n}(?:\\s[^>]*)?>([\\s\\S]*?)</${n}>`));
+    return decode((m?.[1] ?? '').replace(/^\s*<!\[CDATA\[|\]\]>\s*$/g, '')).trim();
+  });
+}
+
+async function workingnomads() {
+  const d = await getJson('https://www.workingnomads.com/api/exposed_jobs/');
+  return d.filter((j) => j.category_name === 'Development' || isDevRole(j.title)).map((j) => ({
+    source: 'workingnomads', externalId: j.url, url: j.url, title: decode(j.title), company: decode(j.company_name || ''),
+    location: j.location || '', remote: true, salary: null, description: htmlToText(j.description), postedAt: iso(j.pub_date),
+  }));
+}
+
+/** Titles look like "Senior DevOps Engineer | Hybrid, GDL at Tech Holding". */
+export async function remotefirstjobs() {
+  return (await rssItems('https://remotefirstjobs.com/rss/jobs.rss')).map((tag) => {
+    const full = tag('title');
+    const at = full.lastIndexOf(' at ');
+    const [title, ...where] = (at > 0 ? full.slice(0, at) : full).split(' | ');
+    const location = where.join(', ');
+    return {
+      source: 'remotefirstjobs', externalId: tag('guid') || tag('link'), url: tag('link'), title: title.trim(), company: at > 0 ? full.slice(at + 4).trim() : '',
+      location, remote: !/\b(hybrid|on-?site|in office)\b/i.test(location), salary: null, description: htmlToText(tag('description')), postedAt: iso(tag('pubDate')),
+    };
+  });
+}
+
+/** Company and place are in <dc:creator>: "Armadin<br>⚲ United States". */
+async function jobspresso() {
+  return (await rssItems('https://jobspresso.co/feed/?post_type=job_listing')).map((tag) => {
+    const [company, location = ''] = htmlToText(tag('dc:creator').replace(/<br\s*\/?>/gi, '\n')).split('\n').map((x) => x.replace(/^⚲\s*/, '').trim());
+    return {
+      source: 'jobspresso', externalId: tag('guid') || tag('link'), url: tag('link'), title: tag('title'), company: company ?? '',
+      location, remote: true, salary: null, description: htmlToText(tag('content:encoded') || tag('description')), postedAt: iso(tag('pubDate')),
+    };
+  });
+}
+
+/** "Title at Company". */
+async function nodesk() {
+  return (await rssItems('https://nodesk.co/remote-jobs/index.xml')).map((tag) => {
+    const full = tag('title');
+    const at = full.lastIndexOf(' at ');
+    return {
+      source: 'nodesk', externalId: tag('guid') || tag('link'), url: tag('link'), title: at > 0 ? full.slice(0, at) : full, company: at > 0 ? full.slice(at + 4) : '',
+      location: '', remote: true, salary: null, description: htmlToText(tag('description')), postedAt: iso(tag('pubDate')),
+    };
+  });
+}
+
+/** "Title @ Company"; remote jobs say Remote in the link. */
+async function golangprojects() {
+  return (await rssItems('https://www.golangprojects.com/rss.xml')).map((tag) => {
+    const [title, company = ''] = tag('title').split(' @ ');
+    const link = tag('link');
+    return {
+      source: 'golangprojects', externalId: tag('guid') || link, url: link, title, company,
+      location: '', remote: /remote/i.test(link + tag('title')), salary: null, description: htmlToText(tag('description')), postedAt: null,
+    };
+  });
+}
+
+/** "Title, Company"; the description names the place, and remote jobs say so. */
+async function pythonjobs() {
+  return (await rssItems('https://www.python.org/jobs/feed/rss/')).map((tag) => {
+    const full = tag('title');
+    const comma = full.lastIndexOf(', ');
+    const description = htmlToText(tag('description'));
+    return {
+      source: 'pythonjobs', externalId: tag('guid') || tag('link'), url: tag('link'), title: comma > 0 ? full.slice(0, comma) : full, company: comma > 0 ? full.slice(comma + 2) : '',
+      location: '', remote: /\b(remote|telecommut|work from home|anywhere)\b/i.test(full + description), salary: null, description, postedAt: null,
+    };
+  });
+}
+
+/**
+ * Hacker News "Who is hiring?" threads (this month and last): each top-level comment is one company's
+ * post, starting "Company | Role | Location | REMOTE | ...". Only posts that say remote are kept.
+ */
+export async function hackernews() {
+  const d = await getJson('https://hn.algolia.com/api/v1/search_by_date?tags=story,author_whoishiring&hitsPerPage=10');
+  const threads = (d.hits ?? []).filter((h) => /who is hiring/i.test(h.title)).slice(0, 2);
+  const out = [];
+  for (const th of threads) {
+    const tree = await getJson(`https://hn.algolia.com/api/v1/items/${th.objectID}`);
+    for (const c of tree.children ?? []) {
+      if (!c.text) continue;
+      const text = htmlToText(c.text);
+      // The header is the pipe-separated start; the last part often runs on into the post itself.
+      const parts = text.split('\n')[0].split('|').map((x) => x.trim()).filter(Boolean);
+      if (parts.length < 2) continue;
+      const last = parts.length - 1;
+      parts[last] = parts[last].split(/(?<=\))\s|\s(?=https?:\/\/)|\.\s|\s{2,}/)[0].slice(0, 80);
+      const head = parts.join(' | ');
+      if (!/\bremote\b/i.test(head) || /\b(no|not) remote\b/i.test(head)) continue;
+      const role = parts.find((x, i) => i > 0 && isDevRole(x)) ?? parts[1];
+      const location = parts.filter((x) => x !== role && x.length <= 80 && /remote|onsite|on-site|hybrid|europe|usa|\bus\b|\buk\b|worldwide|global|anywhere|timezone|\butc\b|\best\b|\bpst\b/i.test(x)).join(', ');
+      out.push({
+        source: 'hackernews', externalId: String(c.id), url: `https://news.ycombinator.com/item?id=${c.id}`, title: role.slice(0, 200), company: parts[0].slice(0, 120),
+        location: location || 'Remote', remote: true, salary: parts.find((x) => /[$€£]\s?\d/.test(x)) ?? null, description: text, postedAt: iso(c.created_at),
+      });
+    }
+  }
+  return out;
+}
+
+async function landingjobs() {
+  const out = [];
+  for (let offset = 0; offset < 1000; offset += 50) {
+    const d = await getJson(`https://landing.jobs/api/v1/jobs?limit=50&offset=${offset}`);
+    if (!Array.isArray(d) || !d.length) break;
+    for (const j of d) {
+      if (!j.remote) continue;
+      out.push({
+        source: 'landingjobs', externalId: String(j.id), url: j.url, title: j.title, company: '',
+        location: (j.locations ?? []).map((l) => [l.city, l.country_code].filter(Boolean).join(', ')).join('; ') || 'Remote',
+        remote: true, salary: money(j.gross_salary_low, j.gross_salary_high, j.currency_code),
+        description: [htmlToText(j.role_description), htmlToText(j.main_requirements), htmlToText(j.nice_to_have)].filter(Boolean).join('\n\n'), postedAt: iso(j.published_at),
       });
     }
   }
@@ -288,6 +418,8 @@ async function main() {
   const companies = DRY ? JSON.parse(process.env.HUNT_COMPANIES || '[]') : (await site('/api/job-hunt/companies')).companies;
   const tasks = [
     ['remotive', remotive], ['remoteok', remoteok], ['himalayas', himalayas], ['weworkremotely', weworkremotely], ['jobicy', jobicy], ['arbeitnow', arbeitnow],
+    ['workingnomads', workingnomads], ['remotefirstjobs', remotefirstjobs], ['jobspresso', jobspresso], ['nodesk', nodesk], ['golangprojects', golangprojects],
+    ['pythonjobs', pythonjobs], ['hackernews', hackernews], ['landingjobs', landingjobs],
     ...companies.filter((c) => ATS[c.ats]).map((c) => [`${c.ats}:${c.token}`, () => ATS[c.ats](c)]),
     ['alert-emails', alertEmails],
   ];

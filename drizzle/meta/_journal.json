@@ -36,6 +36,13 @@
       "when": 1796503819985,
       "tag": "0004_job_hunt",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796842431400,
+      "tag": "0005_more_hunt_companies",
+      "breakpoints": true
     }
   ]
 }
