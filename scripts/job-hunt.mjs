@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Job hunt: collects remote developer jobs from public job boards (Himalayas, We Work Remotely, RemoteOK,
 // Remotive, Jobicy, Arbeitnow, Working Nomads, Remote First Jobs, Jobspresso, NoDesk, Golang Projects,
-// python.org, Landing.jobs, Hacker News "Who is hiring?"), company career pages and (optionally) your
+// python.org, Hacker News "Who is hiring?"), company career pages and (optionally) your
 // LinkedIn / Indeed / Glassdoor / Rozee job alert emails, and sends them all to Fitproof, which removes
 // duplicates and scores each job against every profile. Runs on GitHub Actions (.github/workflows/job-hunt.yml).
 //
@@ -246,24 +246,6 @@ export async function hackernews() {
   return out;
 }
 
-async function landingjobs() {
-  const out = [];
-  for (let offset = 0; offset < 1000; offset += 50) {
-    const d = await getJson(`https://landing.jobs/api/v1/jobs?limit=50&offset=${offset}`);
-    if (!Array.isArray(d) || !d.length) break;
-    for (const j of d) {
-      if (!j.remote) continue;
-      out.push({
-        source: 'landingjobs', externalId: String(j.id), url: j.url, title: j.title, company: '',
-        location: (j.locations ?? []).map((l) => [l.city, l.country_code].filter(Boolean).join(', ')).join('; ') || 'Remote',
-        remote: true, salary: money(j.gross_salary_low, j.gross_salary_high, j.currency_code),
-        description: [htmlToText(j.role_description), htmlToText(j.main_requirements), htmlToText(j.nice_to_have)].filter(Boolean).join('\n\n'), postedAt: iso(j.published_at),
-      });
-    }
-  }
-  return out;
-}
-
 async function jobicy() {
   const d = await getJson('https://jobicy.com/api/v2/remote-jobs?count=100&industry=dev');
   return (d.jobs ?? []).map((j) => ({
@@ -419,7 +401,7 @@ async function main() {
   const tasks = [
     ['remotive', remotive], ['remoteok', remoteok], ['himalayas', himalayas], ['weworkremotely', weworkremotely], ['jobicy', jobicy], ['arbeitnow', arbeitnow],
     ['workingnomads', workingnomads], ['remotefirstjobs', remotefirstjobs], ['jobspresso', jobspresso], ['nodesk', nodesk], ['golangprojects', golangprojects],
-    ['pythonjobs', pythonjobs], ['hackernews', hackernews], ['landingjobs', landingjobs],
+    ['pythonjobs', pythonjobs], ['hackernews', hackernews],
     ...companies.filter((c) => ATS[c.ats]).map((c) => [`${c.ats}:${c.token}`, () => ATS[c.ats](c)]),
     ['alert-emails', alertEmails],
   ];
