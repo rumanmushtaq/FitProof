@@ -129,9 +129,11 @@ export async function getFeed(db: Db, userId: string, f: FeedFilter) {
   const view = f.view ?? "new";
   const picked = states.filter((s) => s.status === view).map((s) => s.dupKey);
   const hidden = states.filter((s) => s.status === "hidden").map((s) => s.dupKey);
+  // Nothing saved, applied or hidden yet: an empty tab, no query needed.
+  if (view !== "new" && !picked.length) return { total: 0, newCount: 0, page: 1, pages: 1, items: [] };
 
   const where = [
-    view === "new" ? gte(t.jobListings.lastSeenAt, new Date(Date.now() - OPEN_FOR_MS)) : inArray(t.jobListings.dupKey, picked.length ? picked : ["\u0000"]),
+    view === "new" ? gte(t.jobListings.lastSeenAt, new Date(Date.now() - OPEN_FOR_MS)) : inArray(t.jobListings.dupKey, picked),
     view === "new" && hidden.length ? notInArray(t.jobListings.dupKey, hidden) : undefined,
     (f.scope ?? "open") === "open" ? eq(t.jobListings.openToPakistan, true) : undefined,
     f.q ? or(ilike(t.jobListings.title, `%${f.q}%`), ilike(t.jobListings.company, `%${f.q}%`), ilike(t.jobListings.description, `%${f.q}%`)) : undefined,

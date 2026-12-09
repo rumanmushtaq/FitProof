@@ -58,6 +58,8 @@ describe("job hunt", () => {
     await hunt.markFeedSeen(db, uid);
     expect((await hunt.getFeed(db, uid, {})).newCount).toBe(0);
 
+    // Empty tabs answer without querying (Postgres rejects the placeholder an empty list once used).
+    for (const view of ["saved", "applied", "hidden"] as const) expect((await hunt.getFeed(db, uid, { view })).total).toBe(0);
     const id = (await hunt.getFeed(db, uid, {})).items[0].id;
     await hunt.setListingState(db, uid, id, "hidden");
     expect((await hunt.getFeed(db, uid, {})).total).toBe(0);
