@@ -6,7 +6,9 @@ import { requireUser } from "../auth/session";
 import { rateLimit } from "../auth/rate-limit";
 import { AppError } from "@/lib/result";
 import * as hunt from "../services/job-hunt";
-import { assertEntitlement } from "../billing/entitlements";
+import { assertEntitlement, recordUsage } from "../billing/entitlements";
+import * as resumes from "../services/resumes";
+import { queueResumeRewrite, rewriteViaHelper } from "../services/claude-jobs";
 import { act, parse } from "./_act";
 
 const idSchema = z.string().uuid();
@@ -21,7 +23,11 @@ export async function setListingStateAction(id: string, status: unknown) {
   });
 }
 
-/** Turns a listing into a saved job description and returns its id, so the user can match and tailor. */
+/**
+ * One click from the feed: saves the listing as a job description and builds a
+ * resume tailored to it (Claude rewords it after, when the helper is on).
+ * Returns the resume to open, or only the job when no resume could be built.
+ */
 export async function analyzeListingAction(id: string) {
   return act(async () => {
     const u = await requireUser();
@@ -32,7 +38,22 @@ export async function analyzeListingAction(id: string) {
     const res = await hunt.analyzeListing(db, u.id, parse(idSchema, id));
     revalidatePath("/dashboard/jobs");
     revalidatePath("/dashboard/hunt");
-    return res;
+    const existing = await resumes.latestResumeForJob(db, u.id, res.jobId);
+    if (existing) return { ...res, resumeId: existing, claude: false };
+    try {
+      await assertEntitlement(db, u.id, "resumes");
+      await assertEntitlement(db, u.id, "resume_generation");
+      const resume = await resumes.createTailoredResume(db, u.id, res.jobId, { name: u.name, email: u.email });
+      await recordUsage(db, u.id, "resume_generation");
+      const claude = rewriteViaHelper();
+      if (claude) await queueResumeRewrite(db, u.id, resume.id, 1);
+      revalidatePath("/dashboard/resumes");
+      return { ...res, resumeId: resume.id as string | null, claude };
+    } catch (e) {
+      // The job is saved either way; the user can build the resume from it (e.g. after adding a role).
+      if (e instanceof AppError) return { ...res, resumeId: null, claude: false, warnings: [...res.warnings, e.message] };
+      throw e;
+    }
   });
 }
 

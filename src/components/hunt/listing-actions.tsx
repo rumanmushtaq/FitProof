@@ -16,7 +16,8 @@ export function ListingActions({ id, url, state, jobId }: { id: string; url: str
   const analyze = useAction(analyzeListingAction, {
     onSuccess: (d) => {
       for (const w of d.warnings) toast.warning(w);
-      router.push(`/dashboard/jobs/${d.jobId}`);
+      if (d.claude) toast.success("Resume ready. Claude is rewording it for this job; it updates in a few minutes.");
+      router.push(d.resumeId ? `/dashboard/resumes/${d.resumeId}` : `/dashboard/jobs/${d.jobId}`);
     },
   });
   const toggle = (s: Exclude<State, null>) => setState.run(id, state === s ? null : s);
@@ -24,11 +25,11 @@ export function ListingActions({ id, url, state, jobId }: { id: string; url: str
     <div className="flex flex-wrap items-center gap-1.5">
       {jobId ? (
         <Button asChild size="sm">
-          <Link href={`/dashboard/jobs/${jobId}`}><FileSearch /> Open analysis</Link>
+          <Link href={`/dashboard/jobs/${jobId}`}><FileSearch /> Open job</Link>
         </Button>
       ) : (
         <Button size="sm" loading={analyze.pending} onClick={() => analyze.run(id)}>
-          <FileSearch /> Analyze &amp; tailor
+          <FileSearch /> Tailor resume
         </Button>
       )}
       <Button asChild size="sm" variant="secondary">

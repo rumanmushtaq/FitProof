@@ -3,7 +3,8 @@ import { createDb, type Db } from "@/server/db/client";
 import * as auth from "@/server/auth/service";
 import * as profile from "@/server/services/profile";
 import * as hunt from "@/server/services/job-hunt";
-import { userSkillSchema } from "@/lib/validation/profile";
+import { experienceSchema, userSkillSchema } from "@/lib/validation/profile";
+import * as resumes from "@/server/services/resumes";
 import type { ListingInput } from "@/lib/job-hunt";
 
 delete process.env.ANTHROPIC_API_KEY;
@@ -75,6 +76,23 @@ describe("job hunt", () => {
     const b = await hunt.analyzeListing(db, uid, id);
     expect(b.jobId).toBe(a.jobId);
     expect((await hunt.getFeed(db, uid, {})).items[0].jobId).toBe(a.jobId);
+  });
+
+  it("builds a resume for the job that lists every job skill the profile proves", async () => {
+    await profile.saveExperience(db, uid, experienceSchema.parse({
+      company: "Beta", title: "Full Stack Developer", startDate: "2022-01", endDate: "",
+      responsibilities: ["Ran the API services on Kubernetes with zero downtime deploys"], achievements: [], skills: ["NestJS"],
+    }));
+    const id = (await hunt.getFeed(db, uid, {})).items[0].id;
+    const { jobId } = await hunt.analyzeListing(db, uid, id);
+    const skills = await resumes.jobSkillsFor(db, uid, jobId);
+    // Kubernetes is only named in a bullet, not in the skills list: still proven.
+    expect(skills.find((s) => s.name === "Kubernetes")?.inProfile).toBe(true);
+    const resume = await resumes.createTailoredResume(db, uid, jobId, { name: "Sara", email: "sara@example.com" });
+    const { content } = await resumes.getResume(db, uid, resume.id);
+    const shown = content.skills.groups.flatMap((g) => g.items.filter((i) => i.include).map((i) => i.name));
+    expect(shown).toEqual(expect.arrayContaining(["TypeScript", "Next.js", "NestJS", "PostgreSQL", "Kubernetes"]));
+    expect(await resumes.latestResumeForJob(db, uid, jobId)).toBe(resume.id);
   });
 
   it("starts with company career pages and records runs", async () => {

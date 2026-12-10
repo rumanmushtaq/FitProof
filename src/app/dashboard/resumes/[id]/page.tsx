@@ -11,7 +11,7 @@ import { requireUserPage } from "@/server/auth/session";
 import { getDb } from "@/server/db";
 import { latestJob, rewriteViaHelper } from "@/server/services/claude-jobs";
 import { getJob } from "@/server/services/jobs";
-import { getResume, listVersions } from "@/server/services/resumes";
+import { getResume, jobSkillsFor, listVersions } from "@/server/services/resumes";
 
 export const metadata: Metadata = { title: "Resume" };
 
@@ -31,6 +31,7 @@ export default async function ResumePage({ params }: { params: Promise<{ id: str
   const jobExists = resume.jobId ? await getJob(db, user.id, resume.jobId).then(() => true, () => false) : false;
   const claude = jobExists && rewriteViaHelper();
   const claudeJob = claude ? await latestJob(db, user.id, id) : null;
+  const jobSkills = jobExists && resume.jobId ? await jobSkillsFor(db, user.id, resume.jobId) : [];
 
   return (
     <div>
@@ -46,7 +47,7 @@ export default async function ResumePage({ params }: { params: Promise<{ id: str
         actions={<DeleteResumeButton id={resume.id} name={resume.name} redirectTo="/dashboard/resumes" />}
       />
       {claude && <div className="mb-5"><ClaudeRewordPanel resumeId={resume.id} initial={claudeJob} /></div>}
-      <ResumeEditor id={resume.id} name={resume.name} doc={resume.content} versions={versions} jobExists={jobExists} />
+      <ResumeEditor id={resume.id} name={resume.name} doc={resume.content} versions={versions} jobExists={jobExists} jobSkills={jobSkills} />
     </div>
   );
 }

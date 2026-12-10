@@ -1,4 +1,5 @@
 import type { ResumeDocument } from "./schema";
+import type { SkillCategory } from "@/lib/taxonomy";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -94,3 +95,16 @@ export function chunk<T>(items: T[], n: number): T[][] {
 }
 
 export const stripProtocol = (url: string) => url.replace(/^https?:\/\/(www\.)?/, "");
+
+/** How the resume groups skills, by catalog category. */
+export const SKILL_GROUPS: { label: string; cats: SkillCategory[] }[] = [
+  { label: "Languages", cats: ["language"] },
+  { label: "Frameworks & libraries", cats: ["framework"] },
+  { label: "Databases", cats: ["database"] },
+  { label: "Cloud & DevOps", cats: ["cloud"] },
+  { label: "Tools", cats: ["tool"] },
+  { label: "Practices", cats: ["practice", "domain"] },
+  { label: "Other", cats: ["other"] },
+  { label: "Soft skills", cats: ["soft"] },
+];
+export const skillGroupLabel = (cat: SkillCategory) => SKILL_GROUPS.find((g) => g.cats.includes(cat))?.label ?? "Other";

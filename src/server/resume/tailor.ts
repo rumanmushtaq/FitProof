@@ -9,12 +9,12 @@
  */
 import { canonicalSlug, findSkillsInText, lookupSkill, type SkillCategory } from "@/lib/taxonomy";
 import { SECTION_KEYS, type ResumeBullet, type ResumeDocument } from "@/lib/resume/schema";
-import { resumeToText } from "@/lib/resume/text";
+import { resumeToText, SKILL_GROUPS as GROUPS } from "@/lib/resume/text";
 import { contentTokens, DEFAULT_WEIGHTS, scoreMatch, totalExperienceYears, type Requirement } from "../matching/engine";
 import type { FullProfile } from "../services/profile";
 import { toEvidence } from "../services/analysis";
 
-export const TAILOR_VERSION = "tailor@1.0.0";
+export const TAILOR_VERSION = "tailor@1.1.0";
 
 export interface TailorJob {
   id: string;
@@ -71,17 +71,6 @@ export function relevance(text: string, ctx: Ctx, extraSlugs: string[] = []): { 
   for (const k of ctx.keywordTokens) if (toks.has(k)) score += 0.25;
   return { score: Math.round(score * 100) / 100, serves };
 }
-
-const GROUPS: { label: string; cats: SkillCategory[] }[] = [
-  { label: "Languages", cats: ["language"] },
-  { label: "Frameworks & libraries", cats: ["framework"] },
-  { label: "Databases", cats: ["database"] },
-  { label: "Cloud & DevOps", cats: ["cloud"] },
-  { label: "Tools", cats: ["tool"] },
-  { label: "Practices", cats: ["practice", "domain"] },
-  { label: "Other", cats: ["other"] },
-  { label: "Soft skills", cats: ["soft"] },
-];
 
 const fmt = (d: string | null | undefined) => (d ? d.slice(0, 7) : "");
 
@@ -157,6 +146,9 @@ export function tailorResume(
     const slug = canonicalSlug(name);
     if (!all.has(slug)) all.set(slug, { name, slug, category: lookupSkill(name)?.category ?? "other", proficiency: 3 });
   }
+  // A job skill named in a bullet or project text is proven even when it is missing from the skills list.
+  const proofText = [...p.experiences.flatMap((e) => [...e.achievements, ...e.responsibilities]), ...p.projects.flatMap((x) => [x.description, ...x.responsibilities, ...x.features, ...x.outcomes])].join("\n");
+  for (const s of findSkillsInText(proofText)) if (ctx.skillSlugs.has(s.slug) && !all.has(s.slug)) all.set(s.slug, { name: s.name, slug: s.slug, category: s.category, proficiency: 3 });
   let extras = 0;
   const ordered = [...all.values()].sort((a, b) => Number(ctx.skillSlugs.has(b.slug)) - Number(ctx.skillSlugs.has(a.slug)) || b.proficiency - a.proficiency);
   const picked = new Map(

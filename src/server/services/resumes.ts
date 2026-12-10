@@ -8,6 +8,7 @@ import { aiAvailable } from "../ai/provider";
 import { tailorResume, withReport, type TailorJob } from "../resume/tailor";
 import { getFullProfile } from "./profile";
 import { getJob } from "./jobs";
+import { canonicalSlug, findSkillsInText } from "@/lib/taxonomy";
 
 export async function jobForTailoring(db: Db, userId: string, jobId: string): Promise<TailorJob> {
   const { job, requirements } = await getJob(db, userId, jobId);
@@ -52,6 +53,39 @@ export async function createTailoredResume(db: Db, userId: string, jobId: string
     .returning({ id: t.resumes.id });
   await db.insert(t.resumeVersions).values({ resumeId: row.id, version: 1, content: doc, note: doc.report.mode === "ai" ? "Generated (AI wording, fact-checked)" : "Generated from your profile" });
   return { id: row.id, notes };
+}
+
+/**
+ * The skills a job asks for, each marked with whether the profile shows it
+ * anywhere: the skills list, a role's or project's tech, or a bullet's text.
+ */
+export async function jobSkillsFor(db: Db, userId: string, jobId: string) {
+  const [job, p] = await Promise.all([jobForTailoring(db, userId, jobId), getFullProfile(db, userId)]);
+  const proof = [...p.experiences.flatMap((e) => [...e.achievements, ...e.responsibilities]), ...p.projects.flatMap((x) => [x.description, ...x.responsibilities, ...x.features, ...x.outcomes])].join("\n");
+  const have = new Set([
+    ...p.skills.map((s) => s.slug),
+    ...[...p.experiences.flatMap((e) => e.skills), ...p.projects.flatMap((x) => x.skills)].map(canonicalSlug),
+    ...findSkillsInText(proof).map((s) => s.slug),
+  ]);
+  const seen = new Set<string>();
+  return job.requirements.flatMap((r) => {
+    if (r.kind !== "skill") return [];
+    const name = r.skillName ?? r.text;
+    const slug = r.skillSlug ?? canonicalSlug(name);
+    if (seen.has(slug)) return [];
+    seen.add(slug);
+    return [{ name, slug, importance: r.importance, inProfile: have.has(slug) }];
+  });
+}
+
+/** The newest resume already made for a job, so a second click opens it instead of making another. */
+export async function latestResumeForJob(db: Db, userId: string, jobId: string): Promise<string | null> {
+  const row = await db.query.resumes.findFirst({
+    columns: { id: true },
+    where: and(eq(t.resumes.userId, userId), eq(t.resumes.jobId, jobId), isNull(t.resumes.deletedAt)),
+    orderBy: [desc(t.resumes.createdAt)],
+  });
+  return row?.id ?? null;
 }
 
 export async function listResumes(db: Db, userId: string) {

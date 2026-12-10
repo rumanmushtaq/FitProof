@@ -17,12 +17,13 @@ import { RESUME_TEMPLATES, type ResumeBullet, type ResumeDocument, type SectionK
 import { fmtRange, SECTION_TITLE } from "@/lib/resume/text";
 import { cn, formatDate } from "@/lib/utils";
 import { restoreResumeVersionAction, saveResumeAction } from "@/server/actions/resumes";
+import { JobSkillsCard, type JobSkill } from "./job-skills-card";
 import { QualityPanel } from "./quality-panel";
 import { ResumePreview } from "./resume-preview";
 
 interface Version { version: number; note: string | null; createdAt: Date | string }
 
-export function ResumeEditor({ id, name: initialName, doc: initialDoc, versions, jobExists }: { id: string; name: string; doc: ResumeDocument; versions: Version[]; jobExists: boolean }) {
+export function ResumeEditor({ id, name: initialName, doc: initialDoc, versions, jobExists, jobSkills = [] }: { id: string; name: string; doc: ResumeDocument; versions: Version[]; jobExists: boolean; jobSkills?: JobSkill[] }) {
   const router = useRouter();
   const [doc, setDoc] = React.useState(initialDoc);
   const [name, setName] = React.useState(initialName);
@@ -141,6 +142,7 @@ export function ResumeEditor({ id, name: initialName, doc: initialDoc, versions,
           </TabsContent>
 
           <TabsContent value="match" className="flex flex-col gap-4">
+            <JobSkillsCard skills={jobSkills} doc={doc} edit={edit} />
             <Card>
               <CardContent className="flex flex-col gap-4">
                 <div>
